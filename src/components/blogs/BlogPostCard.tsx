@@ -1,0 +1,74 @@
+import { motion } from "framer-motion";
+import { Link } from "@tanstack/react-router";
+import { Clock } from "lucide-react";
+import type { BlogPost } from "@/data/mockBlog";
+import { encodeCourseCode } from "@/lib/blog";
+import { AuthorBlock } from "./AuthorBlock";
+import { ShareButton, VoteBar } from "./VoteBar";
+import { PostActionsMenu } from "./PostActionsMenu";
+
+export function BlogPostCard({ post }: { post: BlogPost }) {
+  const courseSlug = encodeCourseCode(post.courseCode);
+  const href = `/blogs/${courseSlug}/${post.id}`;
+  const isAdmin = post.author.role === "admin";
+
+  return (
+    <motion.article
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+      className={`py-5 border-b border-border ${isAdmin ? "border-l-2 border-l-rose-600 pl-4" : ""}`}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <AuthorBlock
+          author={post.author}
+          createdAt={post.createdAt}
+          courseCode={post.courseCode}
+        />
+        <PostActionsMenu post={post} href={href} />
+      </div>
+
+
+      <Link
+        to="/blogs/$courseCode/$postId"
+        params={{ courseCode: courseSlug, postId: post.id }}
+        className="block mt-3 group"
+      >
+        <h3 className="font-display text-xl font-semibold tracking-tight leading-tight text-foreground group-hover:underline underline-offset-4">
+          {post.title}
+        </h3>
+        <p className="mt-1.5 text-sm text-muted-foreground line-clamp-2">{post.excerpt}</p>
+      </Link>
+
+      <div className="mt-3 flex items-center gap-3 flex-wrap text-[11px] text-muted-foreground">
+        <span className="inline-flex items-center gap-1">
+          <Clock className="w-3 h-3" />
+          {post.readTimeMin} min read
+        </span>
+        <div className="flex flex-wrap gap-1">
+          {post.tags.map((t) => (
+            <span
+              key={t}
+              className="px-1.5 py-0.5 rounded bg-muted text-foreground text-[10px] font-medium"
+            >
+              #{t}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-4 flex items-center justify-between gap-3">
+        <VoteBar
+          target={post}
+          commentCount={post.commentCount}
+          shareUrl={href}
+          shareSlot="end"
+          onComment={() => {
+            window.location.href = href + "#comments";
+          }}
+        />
+        <ShareButton shareUrl={href} />
+      </div>
+    </motion.article>
+  );
+}
