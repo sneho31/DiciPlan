@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { CourseRow, type RowState } from "./CourseRow";
 import type { ProfileData } from "./OnboardingFlow";
 
+import { useUserStats } from "@/hooks/useUserStats";
+
 interface Props {
   profile: ProfileData;
   onBack: () => void;
@@ -17,9 +19,12 @@ const newRow = (): RowState => ({ id: `row-${++rid}-${Date.now()}` });
 
 export function RoutineStep({ profile, onBack }: Props) {
   const navigate = useNavigate();
+  const { updateProfile } = useUserStats();
   const [rows, setRows] = useState<RowState[]>([newRow()]);
 
-  const takenCodes = rows.map((r) => r.courseCode).filter((c): c is string => Boolean(c));
+  const takenCodes = profile.role === "faculty"
+    ? []
+    : rows.map((r) => r.courseCode).filter((c): c is string => Boolean(c));
   const filledCount = rows.filter((r) => r.courseCode && r.section).length;
   const lastRow = rows[rows.length - 1];
   const canAdd = Boolean(lastRow?.courseCode && lastRow?.section);
@@ -34,6 +39,16 @@ export function RoutineStep({ profile, onBack }: Props) {
     });
 
   const finish = () => {
+    const sectionKeys = rows
+      .filter((r) => r.courseCode && r.section)
+      .map((r) => `${r.courseCode}::${r.section}`);
+
+    updateProfile({
+      name: profile.name,
+      role: profile.role,
+      sections: sectionKeys,
+    });
+
     toast.success(`Welcome, ${profile.name.split(" ")[0] || "friend"}!`, {
       description: `${filledCount} course${filledCount === 1 ? "" : "s"} added to your routine.`,
     });

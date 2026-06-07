@@ -26,6 +26,18 @@ export const ROUTINE_DATA: CourseOffering[] = [
   },
   {
     program: "BSCSE",
+    course_code: "CSE 1115",
+    title: "Object Oriented Programming",
+    section: "B",
+    rooms: ["406", "406"],
+    days: ["Sun", "Wed"],
+    times: ["10:00 AM - 11:20 AM", "10:00 AM - 11:20 AM"],
+    faculty_name: "Md. Tanvir Raihan",
+    faculty_initial: "MTR",
+    credit: 3,
+  },
+  {
+    program: "BSCSE",
     course_code: "CSE 1111",
     title: "Structured Programming Language",
     section: "R",

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useMemo } from "react";
 import { motion, AnimatePresence, LayoutGroup } from "framer-motion";
 import {
   X,
@@ -25,8 +25,19 @@ import { Slider } from "@/components/ui/slider";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { useUserStats } from "@/hooks/useUserStats";
+import { getSectionsFor } from "@/data/mockRoutine";
 
-export type EventType = "CT" | "Assignment" | "Presentation" | "Personal";
+export type EventType =
+  | "CT"
+  | "Assignment"
+  | "Presentation"
+  | "Personal"
+  | "Lecture"
+  | "Office Hours"
+  | "Grading"
+  | "Exam/Quiz"
+  | "Meeting";
 export type Priority = "Low" | "Med" | "High";
 
 export type EventForm = {
@@ -36,6 +47,7 @@ export type EventForm = {
   time: string;
   effort: number;
   courseCode?: string;
+  section?: string;
   syllabus?: string[];
   materialSource?: "file" | "book";
   files?: { name: string; size: number; progress: number }[];
@@ -44,13 +56,6 @@ export type EventForm = {
   priority?: Priority;
 };
 
-const TYPES: { value: EventType; label: string }[] = [
-  { value: "CT", label: "CT" },
-  { value: "Assignment", label: "Assignment" },
-  { value: "Presentation", label: "Presentation" },
-  { value: "Personal", label: "Personal Goals" },
-];
-
 const initial = (date: Date | null): EventForm => ({
   title: "",
   type: "CT",
@@ -58,6 +63,7 @@ const initial = (date: Date | null): EventForm => ({
   time: "23:59",
   effort: 3,
   courseCode: undefined,
+  section: undefined,
   syllabus: [],
   materialSource: "file",
   files: [],
@@ -75,16 +81,38 @@ export function EventDialog({
   onClose: () => void;
   initialDate?: Date | null;
 }) {
+  const { profile } = useUserStats();
   const [form, setForm] = useState<EventForm>(initial(initialDate));
   const [success, setSuccess] = useState(false);
   const [coursePopoverOpen, setCoursePopoverOpen] = useState(false);
 
+  const types = useMemo(() => {
+    if (profile.role === "faculty") {
+      return [
+        { value: "Lecture" as EventType, label: "Lecture" },
+        { value: "Office Hours" as EventType, label: "Office Hours" },
+        { value: "Grading" as EventType, label: "Grading" },
+        { value: "Exam/Quiz" as EventType, label: "Exam/Quiz" },
+        { value: "Meeting" as EventType, label: "Meeting" },
+        { value: "Personal" as EventType, label: "Personal" },
+      ];
+    }
+    return [
+      { value: "CT" as EventType, label: "CT" },
+      { value: "Assignment" as EventType, label: "Assignment" },
+      { value: "Presentation" as EventType, label: "Presentation" },
+      { value: "Personal" as EventType, label: "Personal Goals" },
+    ];
+  }, [profile.role]);
+
   useEffect(() => {
     if (open) {
-      setForm(initial(initialDate));
+      const init = initial(initialDate);
+      init.type = profile.role === "faculty" ? "Lecture" : "CT";
+      setForm(init);
       setSuccess(false);
     }
-  }, [open, initialDate]);
+  }, [open, initialDate, profile.role]);
 
   useEffect(() => {
     if (!open) return;
@@ -107,6 +135,12 @@ export function EventDialog({
     }, 900);
   };
 
+  const isCourseRequired =
+    form.type === "CT" ||
+    form.type === "Lecture" ||
+    form.type === "Exam/Quiz" ||
+    form.type === "Grading";
+
   return (
     <AnimatePresence>
       {open && (
@@ -123,12 +157,12 @@ export function EventDialog({
             exit={{ opacity: 0, y: 12, scale: 0.97 }}
             transition={{ type: "spring", stiffness: 240, damping: 24 }}
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto no-scrollbar rounded-2xl bg-card shadow-2xl border border-border"
+            className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto no-scrollbar rounded-2xl bg-card shadow-2xl border border-border animate-in fade-in duration-300"
           >
             {/* Close */}
             <button
               onClick={onClose}
-              className="absolute top-4 right-4 grid place-items-center w-8 h-8 rounded-full hover:bg-muted text-muted-foreground z-10"
+              className="absolute top-4 right-4 grid place-items-center w-8 h-8 rounded-full hover:bg-muted text-muted-foreground z-10 cursor-pointer"
               aria-label="Close"
             >
               <X className="w-4 h-4" />
@@ -162,30 +196,30 @@ export function EventDialog({
               <motion.div layout className="p-8 space-y-7">
                 {/* Title */}
                 <motion.div layout>
-                  <p className="text-[10px] uppercase tracking-[0.22em] text-muted-foreground mb-2">
+                  <p className="text-[10px] uppercase tracking-[0.22em] text-muted-foreground mb-2 font-bold">
                     New Event
                   </p>
                   <input
                     autoFocus
                     value={form.title}
                     onChange={(e) => set("title", e.target.value)}
-                    placeholder="Midterm Prep, Lab Report…"
-                    className="w-full bg-transparent border-0 outline-none font-display text-3xl md:text-4xl font-semibold tracking-tight placeholder:text-muted-foreground/40"
+                    placeholder="Midterm Prep, Lecture Slides..."
+                    className="w-full bg-transparent border-0 outline-none font-display text-3xl md:text-4xl font-semibold tracking-tight placeholder:text-muted-foreground/40 text-slate-800"
                   />
                 </motion.div>
 
                 {/* Type segmented control */}
                 <motion.div layout>
-                  <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground mb-2">
+                  <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground mb-2 font-bold">
                     Type
                   </p>
-                  <div className="inline-flex p-1 rounded-full bg-muted/60 border border-border">
-                    {TYPES.map((t) => (
+                  <div className="flex flex-wrap gap-1 p-1 rounded-2xl bg-muted/60 border border-border">
+                    {types.map((t) => (
                       <button
                         key={t.value}
                         onClick={() => set("type", t.value)}
                         className={cn(
-                          "px-4 py-1.5 text-xs font-medium rounded-full transition-colors",
+                          "px-4 py-1.5 text-xs font-semibold rounded-full transition-colors cursor-pointer",
                           form.type === t.value
                             ? "bg-foreground text-background shadow-sm"
                             : "text-muted-foreground hover:text-foreground",
@@ -200,9 +234,9 @@ export function EventDialog({
                 {/* Conditional */}
                 <motion.div layout className="space-y-4">
                   <AnimatePresence mode="wait">
-                    {form.type === "CT" && (
+                    {isCourseRequired && (
                       <motion.div
-                        key="ct"
+                        key="course-required"
                         layout
                         initial={{ opacity: 0, y: 6 }}
                         animate={{ opacity: 1, y: 0 }}
@@ -215,7 +249,7 @@ export function EventDialog({
                             <PopoverTrigger asChild>
                               <button
                                 className={cn(
-                                  "w-full flex items-center justify-between px-4 py-3 rounded-xl border border-border bg-background text-sm hover:border-foreground/30 transition",
+                                  "w-full flex items-center justify-between px-4 py-3 rounded-xl border border-border bg-background text-sm hover:border-foreground/30 transition cursor-pointer font-medium",
                                   !form.courseCode && "text-muted-foreground",
                                 )}
                               >
@@ -238,11 +272,13 @@ export function EventDialog({
                                         onSelect={() => {
                                           set("courseCode", c.code);
                                           set("syllabus", []);
+                                          set("section", undefined);
                                           setCoursePopoverOpen(false);
                                         }}
+                                        className="cursor-pointer"
                                       >
                                         <span className={cn("w-1 h-4 rounded-full mr-3", c.accent)} />
-                                        <span className="font-medium">{c.code}</span>
+                                        <span className="font-semibold">{c.code}</span>
                                         <span className="text-muted-foreground ml-2">{c.name}</span>
                                         {form.courseCode === c.code && (
                                           <Check className="w-4 h-4 ml-auto" />
@@ -256,7 +292,37 @@ export function EventDialog({
                           </Popover>
                         </div>
 
-                        {form.courseCode && (
+                        {form.courseCode && profile.role === "faculty" && (
+                          <motion.div
+                            layout
+                            initial={{ opacity: 0, y: 4 }}
+                            animate={{ opacity: 1, y: 0 }}
+                          >
+                            <Label>Section</Label>
+                            <div className="flex flex-wrap gap-2">
+                              {getSectionsFor(form.courseCode).map((s) => {
+                                const active = form.section === s;
+                                return (
+                                  <button
+                                    key={s}
+                                    type="button"
+                                    onClick={() => set("section", s)}
+                                    className={cn(
+                                      "px-4 py-2 text-xs font-bold rounded-xl border transition-all cursor-pointer",
+                                      active
+                                        ? "bg-rose border-transparent text-white"
+                                        : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                                    )}
+                                  >
+                                    Section {s}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </motion.div>
+                        )}
+
+                        {form.courseCode && profile.role === "student" && (
                           <motion.div
                             layout
                             initial={{ opacity: 0, y: 4 }}
@@ -269,7 +335,7 @@ export function EventDialog({
                                 return (
                                   <label
                                     key={topic}
-                                    className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-muted/60 cursor-pointer transition"
+                                    className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-muted/65 cursor-pointer transition"
                                   >
                                     <Checkbox
                                       checked={checked}

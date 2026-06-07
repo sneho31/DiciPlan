@@ -1,4 +1,5 @@
 import { syllabusByCourse } from "@/lib/dashboard-data";
+export { syllabusByCourse };
 
 export type Difficulty = "Easy" | "Med" | "Hard";
 
@@ -17,26 +18,37 @@ export interface PracticeProblem {
   answer: string;
   difficulty: Difficulty;
   term: "mid" | "final";
+  questionImage?: string;
+  answerImage?: string;
 }
 
 const DIFFS: Difficulty[] = ["Easy", "Med", "Hard"];
 
-function buildTopics(topics: string[]): PracticeTopic[] {
-  return topics.map((t, i) => ({
-    id: `${i}-${t.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
-    topic: t,
-    problemCount: 4, // 4 mock problems per topic
-    difficulty: DIFFS[(i + t.length) % 3],
-    term: i < Math.ceil(topics.length / 2) ? "mid" : "final",
-  }));
+export const TOPIC_DIFFICULTY_DATABASE: Record<string, Difficulty> = {};
+
+export function saveTopicDifficultyToStorage() {
+  if (typeof window !== "undefined") {
+    localStorage.setItem("disciplan:topic-difficulty:db", JSON.stringify(TOPIC_DIFFICULTY_DATABASE));
+  }
 }
 
-export const practiceTopicsByCourse: Record<string, PracticeTopic[]> = Object.fromEntries(
-  Object.entries(syllabusByCourse).map(([code, topics]) => [code, buildTopics(topics)]),
-);
+function buildTopics(topics: string[], courseCode: string): PracticeTopic[] {
+  return topics.map((t, i) => {
+    const key = t.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    const diffKey = `${courseCode}:${t}`;
+    return {
+      id: `${i}-${key}`,
+      topic: t,
+      problemCount: PROBLEMS_DATABASE[key]?.length || 0,
+      difficulty: TOPIC_DIFFICULTY_DATABASE[diffKey] || DIFFS[(i + t.length) % 3],
+      term: i < Math.ceil(topics.length / 2) ? "mid" : "final",
+    };
+  });
+}
 
 export function practiceTopicsFor(code: string): PracticeTopic[] {
-  return practiceTopicsByCourse[code] ?? [];
+  const topics = syllabusByCourse[code] ?? [];
+  return buildTopics(topics, code);
 }
 
 // Mock database of practice problems for common topics
@@ -233,6 +245,8 @@ export function practiceProblemsForTopic(topicId: string, topicName: string, ter
       answer: p.answer,
       difficulty: p.difficulty,
       term,
+      questionImage: (p as any).questionImage,
+      answerImage: (p as any).answerImage,
     }));
   }
 
@@ -267,5 +281,210 @@ export function practiceProblemsForTopic(topicId: string, topicName: string, ter
     answer: p.answer,
     difficulty: p.difficulty,
     term,
+    questionImage: undefined,
+    answerImage: undefined,
   }));
+}
+
+// ---------------- LOCAL STORAGE SYNC ----------------
+const SYLLABUS_STORAGE_KEY = "disciplan:syllabus:db";
+const PROBLEMS_STORAGE_KEY = "disciplan:problems:db";
+
+export function saveSyllabusToStorage() {
+  if (typeof window !== "undefined") {
+    localStorage.setItem(SYLLABUS_STORAGE_KEY, JSON.stringify(syllabusByCourse));
+  }
+}
+
+export function saveProblemsToStorage() {
+  if (typeof window !== "undefined") {
+    localStorage.setItem(PROBLEMS_STORAGE_KEY, JSON.stringify(PROBLEMS_DATABASE));
+  }
+}
+
+export function addPracticeProblemToDb(
+  topicKey: string, 
+  question: string, 
+  answer: string, 
+  difficulty: Difficulty,
+  questionImage?: string,
+  answerImage?: string
+) {
+  if (!PROBLEMS_DATABASE[topicKey]) {
+    PROBLEMS_DATABASE[topicKey] = [];
+  }
+  PROBLEMS_DATABASE[topicKey].push({ question, answer, difficulty, questionImage, answerImage });
+  saveProblemsToStorage();
+}
+
+export function deletePracticeProblem(topicId: string, topicName: string, term: "mid" | "final", questionIndex: number): boolean {
+  const key = topicId.substring(2);
+  
+  if (!PROBLEMS_DATABASE[key]) {
+    const fallbacks = [
+      {
+        question: `Explain the core concepts and principles behind the topic "${topicName}".`,
+        answer: `The core principles of "${topicName}" focus on organizing variables, structuring logic paths, and optimizing computation scopes to solve related coding exercises reliably.`,
+        difficulty: "Easy" as Difficulty,
+      },
+      {
+        question: `What are the most common challenges developer face when implementing ${topicName}?`,
+        answer: `Developers commonly face challenges related to debugging edge cases, resource cleanup, managing scopes, and maintaining performant operational complexities when implementing ${topicName}.`,
+        difficulty: "Med" as Difficulty,
+      },
+      {
+        question: `Discuss the structural optimization strategies for complex applications utilizing ${topicName}.`,
+        answer: `Optimization strategies include dividing logic patterns into reusable helper files, caching calculations, avoiding deep nested scopes, and choosing appropriate container interfaces.`,
+        difficulty: "Hard" as Difficulty,
+      },
+      {
+        question: `How does modern framework features improve developer productivity when working with ${topicName}?`,
+        answer: `Modern frameworks provide automated memory collection, simplified syntax scopes, linting validations, and hot module replacements to streamline working with ${topicName}.`,
+        difficulty: "Med" as Difficulty,
+      },
+    ];
+    PROBLEMS_DATABASE[key] = fallbacks.map(f => ({
+      question: f.question,
+      answer: f.answer,
+      difficulty: f.difficulty
+    }));
+  }
+  
+  const dbProblems = PROBLEMS_DATABASE[key];
+  if (dbProblems && dbProblems[questionIndex] !== undefined) {
+    dbProblems.splice(questionIndex, 1);
+    saveProblemsToStorage();
+    return true;
+  }
+  return false;
+}
+
+export function renameSyllabusTopic(courseCode: string, oldTopicName: string, newTopicName: string): boolean {
+  return updateSyllabusTopic(courseCode, oldTopicName, newTopicName, TOPIC_DIFFICULTY_DATABASE[`${courseCode}:${oldTopicName}`] || "Med");
+}
+
+export function updateSyllabusTopic(courseCode: string, oldTopicName: string, newTopicName: string, difficulty: Difficulty): boolean {
+  const list = syllabusByCourse[courseCode] || [];
+  const idx = list.indexOf(oldTopicName);
+  if (idx !== -1) {
+    list[idx] = newTopicName;
+    saveSyllabusToStorage();
+    
+    // Sync PROBLEMS_DATABASE
+    const oldKey = oldTopicName.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    const newKey = newTopicName.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    if (PROBLEMS_DATABASE[oldKey] && oldKey !== newKey) {
+      PROBLEMS_DATABASE[newKey] = PROBLEMS_DATABASE[oldKey];
+      delete PROBLEMS_DATABASE[oldKey];
+      saveProblemsToStorage();
+    }
+
+    // Sync TOPIC_DIFFICULTY_DATABASE
+    const oldDiffKey = `${courseCode}:${oldTopicName}`;
+    const newDiffKey = `${courseCode}:${newTopicName}`;
+    delete TOPIC_DIFFICULTY_DATABASE[oldDiffKey];
+    TOPIC_DIFFICULTY_DATABASE[newDiffKey] = difficulty;
+    saveTopicDifficultyToStorage();
+
+    return true;
+  }
+  return false;
+}
+
+export function deleteSyllabusTopic(courseCode: string, topicName: string): boolean {
+  const list = syllabusByCourse[courseCode] || [];
+  const updated = list.filter(t => t !== topicName);
+  syllabusByCourse[courseCode] = updated;
+  saveSyllabusToStorage();
+  
+  // Delete from PROBLEMS_DATABASE
+  const key = topicName.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  if (PROBLEMS_DATABASE[key]) {
+    delete PROBLEMS_DATABASE[key];
+    saveProblemsToStorage();
+  }
+
+  // Delete from TOPIC_DIFFICULTY_DATABASE
+  const diffKey = `${courseCode}:${topicName}`;
+  delete TOPIC_DIFFICULTY_DATABASE[diffKey];
+  saveTopicDifficultyToStorage();
+
+  return true;
+}
+
+export function updatePracticeProblem(
+  topicId: string, 
+  topicName: string, 
+  term: "mid" | "final", 
+  questionIndex: number, 
+  question: string, 
+  answer: string, 
+  difficulty: Difficulty,
+  questionImage?: string,
+  answerImage?: string
+): boolean {
+  const key = topicId.substring(topicId.indexOf("-") + 1);
+  
+  if (!PROBLEMS_DATABASE[key]) {
+    const fallbacks = [
+      {
+        question: `Explain the core concepts and principles behind the topic "${topicName}".`,
+        answer: `The core principles of "${topicName}" focus on organizing variables, structuring logic paths, and optimizing computation scopes to solve related coding exercises reliably.`,
+        difficulty: "Easy" as Difficulty,
+      },
+      {
+        question: `What are the most common challenges developer face when implementing ${topicName}?`,
+        answer: `Developers commonly face challenges related to debugging edge cases, resource cleanup, managing scopes, and maintaining performant operational complexities when implementing ${topicName}.`,
+        difficulty: "Med" as Difficulty,
+      },
+      {
+        question: `Discuss the structural optimization strategies for complex applications utilizing ${topicName}.`,
+        answer: `Optimization strategies include dividing logic patterns into reusable helper files, caching calculations, avoiding deep nested scopes, and choosing appropriate container interfaces.`,
+        difficulty: "Hard" as Difficulty,
+      },
+      {
+        question: `How does modern framework features improve developer productivity when working with ${topicName}?`,
+        answer: `Modern frameworks provide automated memory collection, simplified syntax scopes, linting validations, and hot module replacements to streamline working with ${topicName}.`,
+        difficulty: "Med" as Difficulty,
+      },
+    ];
+    PROBLEMS_DATABASE[key] = fallbacks.map(f => ({
+      question: f.question,
+      answer: f.answer,
+      difficulty: f.difficulty
+    }));
+  }
+  
+  const dbProblems = PROBLEMS_DATABASE[key];
+  if (dbProblems && dbProblems[questionIndex] !== undefined) {
+    dbProblems[questionIndex] = { question, answer, difficulty, questionImage, answerImage };
+    saveProblemsToStorage();
+    return true;
+  }
+  return false;
+}
+
+if (typeof window !== "undefined") {
+  try {
+    const savedSyllabus = localStorage.getItem(SYLLABUS_STORAGE_KEY);
+    if (savedSyllabus) {
+      const parsed = JSON.parse(savedSyllabus);
+      Object.keys(syllabusByCourse).forEach(k => delete syllabusByCourse[k]);
+      Object.assign(syllabusByCourse, parsed);
+    }
+    const savedProblems = localStorage.getItem(PROBLEMS_STORAGE_KEY);
+    if (savedProblems) {
+      const parsed = JSON.parse(savedProblems);
+      Object.keys(PROBLEMS_DATABASE).forEach(k => delete PROBLEMS_DATABASE[k]);
+      Object.assign(PROBLEMS_DATABASE, parsed);
+    }
+    const savedTopicDiffs = localStorage.getItem("disciplan:topic-difficulty:db");
+    if (savedTopicDiffs) {
+      const parsed = JSON.parse(savedTopicDiffs);
+      Object.keys(TOPIC_DIFFICULTY_DATABASE).forEach(k => delete TOPIC_DIFFICULTY_DATABASE[k]);
+      Object.assign(TOPIC_DIFFICULTY_DATABASE, parsed);
+    }
+  } catch (e) {
+    console.error("Failed to load practice data from storage", e);
+  }
 }

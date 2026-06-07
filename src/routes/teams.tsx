@@ -23,6 +23,8 @@ import {
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu";
 
+import { useUserStats } from "@/hooks/useUserStats";
+
 export const Route = createFileRoute("/teams")({
   head: () => ({
     meta: [
@@ -40,12 +42,46 @@ const CURRENT_USER_EMAIL = "arif.khan@example.com";
 const CURRENT_USER_NAME = "Arif Khan";
 
 function TeamsPage() {
+  const { profile } = useUserStats();
   const [searchQuery, setSearchQuery] = useState("");
   const [forceUpdate, setForceUpdate] = useState(0);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const [teamToDelete, setTeamToDelete] = useState<Team | null>(null);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
+
+  if (profile.role === "faculty") {
+    return (
+      <div className="h-screen overflow-hidden flex flex-col bg-background text-foreground animate-in fade-in duration-300">
+        <TopHeader />
+        <div className="flex-1 flex min-h-0 items-center justify-center p-6 bg-slate-50/10">
+          <div className="max-w-md w-full bg-white rounded-3xl border border-[#dce5d4] p-8 text-center space-y-6 shadow-sm">
+            <div className="w-16 h-16 rounded-2xl bg-rose-50 border border-rose-100 flex items-center justify-center text-rose mx-auto">
+              <Users className="w-8 h-8" />
+            </div>
+            <div className="space-y-2">
+              <h2 className="font-display text-2xl font-bold tracking-tight text-slate-850">
+                Teams Page Restricted
+              </h2>
+              <p className="text-xs text-slate-500 leading-relaxed font-semibold">
+                The global Teams panel is only accessible to students. 
+                As a faculty member, you can manage, overview, and grade project teams directly inside each course's **Section Hub Room**.
+              </p>
+            </div>
+            <div className="pt-2">
+              <Link
+                to="/courses"
+                className="inline-flex items-center justify-center h-10 px-6 rounded-full bg-rose text-white text-xs font-bold hover:bg-rose/90 transition shadow-sm cursor-pointer"
+              >
+                Go to My Courses
+              </Link>
+            </div>
+          </div>
+        </div>
+        <MobileTabBar />
+      </div>
+    );
+  }
 
   // Pin state stored in localStorage
   const [pinnedTeamIds, setPinnedTeamIds] = useState<string[]>([]);

@@ -86,12 +86,12 @@ function CourseBlogPage() {
           return score(b) - score(a);
       }
     });
-    // Admin posts always pinned to top, regardless of sort.
-    const admins = sorted
-      .filter((p) => p.author.role === "admin")
+    // Admin posts and explicitly pinned posts always pinned to top, regardless of sort.
+    const pinned = sorted
+      .filter((p) => p.isPinned || p.author.role === "admin")
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-    const rest = sorted.filter((p) => p.author.role !== "admin");
-    return [...admins, ...rest];
+    const rest = sorted.filter((p) => !p.isPinned && p.author.role !== "admin");
+    return [...pinned, ...rest];
   }, [code, sort, authorFilter]);
 
   return (

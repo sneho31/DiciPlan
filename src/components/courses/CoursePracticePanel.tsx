@@ -1,7 +1,7 @@
 import { useMemo, useState, useEffect } from "react";
-import { Sparkles, FileText, Download, Award, Upload, ArrowLeft, X } from "lucide-react";
+import { Sparkles, FileText, Download, Award, Upload, ArrowLeft, X, Trash2 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { practiceTopicsFor, practiceProblemsForTopic, type Difficulty } from "@/data/mockPractice";
+import { practiceTopicsFor, practiceProblemsForTopic, deletePracticeProblem, type Difficulty } from "@/data/mockPractice";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
@@ -13,6 +13,7 @@ import {
   DialogTrigger,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { useUserStats } from "@/hooks/useUserStats";
 
 const diffDot: Record<Difficulty, string> = {
   Easy: "bg-emerald-500",
@@ -99,7 +100,10 @@ const mockPapersForCourse = (code: string): QuestionPaper[] => {
 };
 
 export function CoursePracticePanel({ code, initialTopic }: { code: string; initialTopic?: string }) {
-  const topics = practiceTopicsFor(code);
+  const { profile } = useUserStats();
+  const [forceUpdate, setForceUpdate] = useState(0);
+
+  const topics = useMemo(() => practiceTopicsFor(code), [code, forceUpdate]);
   
   const [selectedTopicId, setSelectedTopicId] = useState<string | null>(null);
 
@@ -130,7 +134,7 @@ export function CoursePracticePanel({ code, initialTopic }: { code: string; init
   const currentProblems = useMemo(() => {
     if (!selectedTopic) return [];
     return practiceProblemsForTopic(selectedTopic.id, selectedTopic.topic, selectedTopic.term);
-  }, [selectedTopic]);
+  }, [selectedTopic, forceUpdate]);
 
   const filteredProblems = useMemo(() => {
     return currentProblems.filter((p) => {
@@ -160,8 +164,23 @@ export function CoursePracticePanel({ code, initialTopic }: { code: string; init
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
   useEffect(() => {
-    setPapersList(mockPapersForCourse(code));
+    const storageKey = `disciplan:papers:${code}`;
+    const stored = localStorage.getItem(storageKey);
+    if (stored) {
+      try {
+        setPapersList(JSON.parse(stored));
+        return;
+      } catch {}
+    }
+    const defaults = mockPapersForCourse(code);
+    setPapersList(defaults);
+    localStorage.setItem(storageKey, JSON.stringify(defaults));
   }, [code]);
+
+  const savePapers = (newList: QuestionPaper[]) => {
+    setPapersList(newList);
+    localStorage.setItem(`disciplan:papers:${code}`, JSON.stringify(newList));
+  };
 
   const papers = papersList;
   const ctPapers = useMemo(() => papers.filter(p => p.term === "ct"), [papers]);
@@ -171,6 +190,14 @@ export function CoursePracticePanel({ code, initialTopic }: { code: string; init
 
   const handleDownload = (paperTitle: string) => {
     toast.success(`Downloading ${paperTitle}...`);
+  };
+
+  const handleDeletePaper = (paperId: string) => {
+    if (confirm("Are you sure you want to delete this CT/Exam paper?")) {
+      const updated = papersList.filter(p => p.id !== paperId);
+      savePapers(updated);
+      toast.success("Exam paper deleted successfully.");
+    }
   };
 
   const handleUploadSubmit = (e: React.FormEvent) => {
@@ -187,11 +214,31 @@ export function CoursePracticePanel({ code, initialTopic }: { code: string; init
       fileSize: selectedFile ? `${(selectedFile.size / (1024 * 1024)).toFixed(1)} MB` : "1.2 MB"
     };
 
-    setPapersList(prev => [paper, ...prev]);
+    const updated = [paper, ...papersList];
+    savePapers(updated);
     setIsUploadOpen(false);
     setUploadSyllabus("");
     setSelectedFile(null);
     toast.success("CT question paper uploaded successfully!");
+  };
+
+  const handleDeleteProblem = (problem: typeof currentProblems[0]) => {
+    if (confirm("Are you sure you want to delete this practice problem?")) {
+      const parts = problem.id.split("-q-");
+      const originalIndex = parseInt(parts[parts.length - 1]);
+      if (!isNaN(originalIndex)) {
+        const deleted = deletePracticeProblem(problem.topicId, selectedTopic?.topic || "", selectedTopic?.term || "mid", originalIndex);
+        if (deleted) {
+          toast.success("Practice problem deleted.");
+          if (expandedProblemId === problem.id) {
+            setExpandedProblemId(null);
+          }
+          setForceUpdate(f => f + 1);
+        } else {
+          toast.error("Failed to delete problem.");
+        }
+      }
+    }
   };
 
   if (selectedTopic) {
@@ -333,6 +380,11 @@ export function CoursePracticePanel({ code, initialTopic }: { code: string; init
                           )}>
                             {p.question}
                           </h4>
+                          {p.questionImage && (
+                             <div className="mt-3 rounded-xl overflow-hidden border border-slate-100 max-h-48 flex items-center justify-center bg-slate-50 w-fit">
+                               <img src={p.questionImage} alt="Question helper" className="max-h-48 object-contain rounded-lg" />
+                             </div>
+                          )}
                         </div>
 
                         <div className="flex items-center justify-between gap-4 mt-6 pt-3 border-t border-slate-100/50">
@@ -363,17 +415,29 @@ export function CoursePracticePanel({ code, initialTopic }: { code: string; init
                             Mark Answered
                           </button>
 
-                          <button
-                            onClick={() => setExpandedProblemId(isExpanded ? null : p.id)}
-                            className={cn(
-                              "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold transition shadow-sm cursor-pointer",
-                              isExpanded
-                                ? "bg-[#7d9b76] border-transparent text-white hover:bg-[#6b8865]"
-                                : "bg-white hover:bg-slate-50 border-slate-200 text-slate-700 hover:text-slate-900"
+                          <div className="flex items-center gap-2">
+                            {profile.role === "admin" && (
+                              <button
+                                onClick={() => handleDeleteProblem(p)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold transition cursor-pointer"
+                                title="Delete practice problem"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                Delete
+                              </button>
                             )}
-                          >
-                            {isExpanded ? "Hide Answer" : "View Answer"}
-                          </button>
+                            <button
+                              onClick={() => setExpandedProblemId(isExpanded ? null : p.id)}
+                              className={cn(
+                                "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold transition shadow-sm cursor-pointer",
+                                isExpanded
+                                  ? "bg-[#7d9b76] border-transparent text-white hover:bg-[#6b8865]"
+                                  : "bg-white hover:bg-slate-50 border-slate-200 text-slate-700 hover:text-slate-900"
+                              )}
+                            >
+                              {isExpanded ? "Hide Answer" : "View Answer"}
+                            </button>
+                          </div>
                         </div>
                       </div>
                     </motion.div>
@@ -419,6 +483,11 @@ export function CoursePracticePanel({ code, initialTopic }: { code: string; init
                   <h3 className="font-display text-lg font-semibold text-slate-800 leading-relaxed">
                     {activeProblem.question}
                   </h3>
+                  {activeProblem.questionImage && (
+                     <div className="mt-3 rounded-xl overflow-hidden border border-slate-100 max-h-56 flex items-center justify-center bg-slate-50 w-fit">
+                       <img src={activeProblem.questionImage} alt="Question helper" className="max-h-56 object-contain rounded-lg" />
+                     </div>
+                  )}
                 </div>
 
                 <div className="pt-4 border-t border-slate-100">
@@ -426,6 +495,11 @@ export function CoursePracticePanel({ code, initialTopic }: { code: string; init
                   <pre className="whitespace-pre-wrap font-mono text-xs text-slate-700 bg-slate-50 p-4 rounded-xl border border-slate-100 leading-relaxed overflow-x-auto">
                     {activeProblem.answer}
                   </pre>
+                  {activeProblem.answerImage && (
+                     <div className="mt-3 rounded-xl overflow-hidden border border-slate-100 max-h-60 flex items-center justify-center bg-slate-50 w-fit">
+                       <img src={activeProblem.answerImage} alt="Answer helper" className="max-h-60 object-contain rounded-lg" />
+                     </div>
+                  )}
                 </div>
               </div>
             </motion.div>
@@ -692,13 +766,24 @@ export function CoursePracticePanel({ code, initialTopic }: { code: string; init
                   )}
                   <div className="mt-3.5 flex items-center justify-between text-[11px] text-slate-400">
                     <span>PDF · {paper.fileSize}</span>
-                    <button
-                      onClick={() => handleDownload(`${paper.title} (${paper.trimester} ${paper.year})`)}
-                      className="inline-flex items-center gap-1 font-bold text-[#7d9b76] hover:underline cursor-pointer"
-                    >
-                      <Download className="w-3 h-3" />
-                      Download
-                    </button>
+                    <div className="flex items-center gap-3">
+                      {profile.role === "admin" && (
+                        <button
+                          onClick={() => handleDeletePaper(paper.id)}
+                          className="inline-flex items-center gap-1 font-bold text-rose-600 hover:underline cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          Delete
+                        </button>
+                      )}
+                      <button
+                        onClick={() => handleDownload(`${paper.title} (${paper.trimester} ${paper.year})`)}
+                        className="inline-flex items-center gap-1 font-bold text-[#7d9b76] hover:underline cursor-pointer"
+                      >
+                        <Download className="w-3 h-3" />
+                        Download
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -760,13 +845,24 @@ export function CoursePracticePanel({ code, initialTopic }: { code: string; init
                       )}
                       <div className="mt-3.5 flex items-center justify-between text-[11px] text-slate-400">
                         <span>PDF · {paper.fileSize}</span>
-                        <button
-                          onClick={() => handleDownload(`${paper.title} (${paper.trimester} ${paper.year})`)}
-                          className="inline-flex items-center gap-1 font-bold text-[#7d9b76] hover:underline cursor-pointer"
-                        >
-                          <Download className="w-3 h-3" />
-                          Download
-                        </button>
+                        <div className="flex items-center gap-3">
+                          {profile.role === "admin" && (
+                            <button
+                              onClick={() => handleDeletePaper(paper.id)}
+                              className="inline-flex items-center gap-1 font-bold text-rose-600 hover:underline cursor-pointer"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                              Delete
+                            </button>
+                          )}
+                          <button
+                            onClick={() => handleDownload(`${paper.title} (${paper.trimester} ${paper.year})`)}
+                            className="inline-flex items-center gap-1 font-bold text-[#7d9b76] hover:underline cursor-pointer"
+                          >
+                            <Download className="w-3 h-3" />
+                            Download
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -802,13 +898,24 @@ export function CoursePracticePanel({ code, initialTopic }: { code: string; init
                       )}
                       <div className="mt-3.5 flex items-center justify-between text-[11px] text-slate-400">
                         <span>PDF · {paper.fileSize}</span>
-                        <button
-                          onClick={() => handleDownload(`${paper.title} (${paper.trimester} ${paper.year})`)}
-                          className="inline-flex items-center gap-1 font-bold text-[#7d9b76] hover:underline cursor-pointer"
-                        >
-                          <Download className="w-3 h-3" />
-                          Download
-                        </button>
+                        <div className="flex items-center gap-3">
+                          {profile.role === "admin" && (
+                            <button
+                              onClick={() => handleDeletePaper(paper.id)}
+                              className="inline-flex items-center gap-1 font-bold text-rose-600 hover:underline cursor-pointer"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                              Delete
+                            </button>
+                          )}
+                          <button
+                            onClick={() => handleDownload(`${paper.title} (${paper.trimester} ${paper.year})`)}
+                            className="inline-flex items-center gap-1 font-bold text-[#7d9b76] hover:underline cursor-pointer"
+                          >
+                            <Download className="w-3 h-3" />
+                            Download
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>

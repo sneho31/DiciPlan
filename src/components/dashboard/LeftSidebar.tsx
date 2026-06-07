@@ -1,8 +1,10 @@
 import { motion, AnimatePresence } from "framer-motion";
-import { Menu, Plus, BookOpen } from "lucide-react";
+import { Menu, BookOpen, LayoutDashboard, Calendar, Users, ShieldAlert } from "lucide-react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { courses } from "@/lib/dashboard-data";
 import { encodeCourseCode } from "@/lib/blog";
+import { useUserStats } from "@/hooks/useUserStats";
+import { ROUTINE_DATA } from "@/data/mockRoutine";
 
 export function LeftSidebar({
   expanded,
@@ -12,6 +14,43 @@ export function LeftSidebar({
   onToggle: () => void;
 }) {
   const pathname = useRouterState({ select: (s) => s.location?.pathname }) || "";
+  const location = useRouterState({ select: (s) => s.location });
+  const searchSection = (location?.search as any)?.section;
+  const searchView = (location?.search as any)?.view || "overview";
+
+  const { profile } = useUserStats();
+  const isFaculty = profile.role === "faculty";
+  const isAdmin = profile.role === "admin";
+
+  const adminViews = [
+    { id: "overview", label: "System Overview", icon: LayoutDashboard },
+    { id: "courses", label: "Manage Courses", icon: BookOpen },
+    { id: "sections", label: "Manage Sections", icon: Calendar },
+    { id: "faculty", label: "Manage Users", icon: Users },
+    { id: "system", label: "System Control", icon: ShieldAlert },
+  ];
+
+  const facultySections = profile.sections && profile.sections.length > 0
+    ? profile.sections
+    : ["CSE 1115::A", "CSE 1115::B", "CSE 1111::R", "CSE 3522::F"];
+
+  const sidebarCourses = isFaculty
+    ? facultySections.map(s => {
+        const [code, sec] = s.split("::");
+        const offering = ROUTINE_DATA.find(r => r.course_code === code && r.section === sec);
+        return {
+          code: code,
+          name: offering ? offering.title : `Course ${code}`,
+          section: sec,
+          accent: "bg-emerald-500",
+        };
+      })
+    : courses.map(c => ({
+        code: c.code,
+        name: c.name,
+        section: "",
+        accent: c.accent,
+      }));
 
   return (
     <motion.aside
@@ -36,7 +75,7 @@ export function LeftSidebar({
               exit={{ opacity: 0, x: -4 }}
               className="mr-auto ml-3 text-[11px] font-bold uppercase tracking-[0.18em] text-muted-foreground"
             >
-              Courses
+              {isAdmin ? "Admin Portal" : isFaculty ? "Sections" : "Courses"}
             </motion.span>
           )}
         </AnimatePresence>
@@ -49,76 +88,175 @@ export function LeftSidebar({
           animate={{ opacity: 1 }}
           className="flex-1 px-2 py-3 space-y-1 overflow-y-auto no-scrollbar"
         >
-          {courses.map((c) => {
-            const courseSlug = encodeCourseCode(c.code);
-            const active = pathname === `/courses/${courseSlug}` || pathname.startsWith(`/courses/${courseSlug}/`);
-            return (
-              <Link
-                key={c.code}
-                to="/courses/$courseCode"
-                params={{ courseCode: courseSlug }}
-                className={`group relative w-full flex items-stretch gap-3 rounded-lg pr-2 py-2 transition text-left border ${
-                  active 
-                    ? "bg-card border-border shadow-sm font-bold" 
-                    : "border-transparent hover:bg-muted/60 text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <span className={`w-[3px] rounded-full ${c.accent} ${active ? "opacity-100" : "opacity-30 group-hover:opacity-75"} transition-opacity`} />
-                <div className="min-w-0 flex-1 py-0.5">
-                  <p className={`text-xs font-bold leading-tight tracking-tight ${active ? "text-foreground" : "text-foreground/80"}`}>{c.code}</p>
-                  <p className="text-[10px] text-muted-foreground truncate mt-0.5 font-medium">{c.name}</p>
-                </div>
-              </Link>
-            );
-          })}
+          {isAdmin ? (
+            adminViews.map((v) => {
+              const Icon = v.icon;
+              const active = pathname === "/app" && searchView === v.id;
+              return (
+                <Link
+                  key={v.id}
+                  to="/app"
+                  search={{ view: v.id }}
+                  className={`group relative w-full flex items-center gap-3 rounded-lg px-3 py-2.5 transition text-left border ${
+                    active
+                      ? "bg-card border-border shadow-sm font-bold text-foreground"
+                      : "border-transparent hover:bg-muted/60 text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <Icon className={`w-4 h-4 shrink-0 ${active ? "text-rose" : "text-muted-foreground group-hover:text-foreground"}`} />
+                  <span className="text-xs font-semibold leading-none">{v.label}</span>
+                </Link>
+              );
+            })
+          ) : (
+            sidebarCourses.map((c) => {
+              const courseSlug = encodeCourseCode(c.code);
+              const active = isFaculty
+                ? (pathname === `/courses/${courseSlug}/section` && searchSection === c.section)
+                : (pathname === `/courses/${courseSlug}` || pathname.startsWith(`/courses/${courseSlug}/`));
+              
+              return isFaculty ? (
+                <Link
+                  key={`${c.code}-${c.section}`}
+                  to="/courses/$courseCode/section"
+                  params={{ courseCode: courseSlug }}
+                  search={{ section: c.section }}
+                  className={`group relative w-full flex items-stretch gap-3 rounded-lg pr-2 py-2 transition text-left border ${
+                    active 
+                      ? "bg-card border-border shadow-sm font-bold" 
+                      : "border-transparent hover:bg-muted/60 text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <span className={`w-[3px] rounded-full ${c.accent} ${active ? "opacity-100" : "opacity-30 group-hover:opacity-75"} transition-opacity`} />
+                  <div className="min-w-0 flex-1 py-0.5">
+                    <div className="flex items-center gap-1.5">
+                      <p className={`text-xs font-bold leading-tight tracking-tight ${active ? "text-foreground" : "text-foreground/80"}`}>{c.code}</p>
+                      <span className="inline-flex items-center px-1.5 py-0.25 rounded text-[8px] font-black bg-slate-900 text-white uppercase tracking-wider scale-90 origin-left">
+                        Sec {c.section}
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-muted-foreground truncate mt-0.5 font-medium">{c.name}</p>
+                  </div>
+                </Link>
+              ) : (
+                <Link
+                  key={c.code}
+                  to="/courses/$courseCode"
+                  params={{ courseCode: courseSlug }}
+                  className={`group relative w-full flex items-stretch gap-3 rounded-lg pr-2 py-2 transition text-left border ${
+                    active 
+                      ? "bg-card border-border shadow-sm font-bold" 
+                      : "border-transparent hover:bg-muted/60 text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <span className={`w-[3px] rounded-full ${c.accent} ${active ? "opacity-100" : "opacity-30 group-hover:opacity-75"} transition-opacity`} />
+                  <div className="min-w-0 flex-1 py-0.5">
+                    <p className={`text-xs font-bold leading-tight tracking-tight ${active ? "text-foreground" : "text-foreground/80"}`}>{c.code}</p>
+                    <p className="text-[10px] text-muted-foreground truncate mt-0.5 font-medium">{c.name}</p>
+                  </div>
+                </Link>
+              );
+            })
+          )}
 
-          <Link
-            to="/courses"
-            className="w-full flex items-center gap-2 px-2 py-2 mt-3 text-xs font-bold text-[#7d9b76] hover:text-[#6b8865] transition"
-          >
-            <BookOpen className="w-3.5 h-3.5" />
-            <span>Manage Courses</span>
-          </Link>
+          {!isAdmin && (
+            <Link
+              to="/courses"
+              className="w-full flex items-center gap-2 px-2 py-2 mt-3 text-xs font-bold text-[#7d9b76] hover:text-[#6b8865] transition"
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>Manage Courses</span>
+            </Link>
+          )}
         </motion.nav>
       ) : (
         // Collapsed Layout
         <div className="flex-1 flex flex-col items-center gap-2 py-4">
-          {courses.map((c) => {
-            const courseSlug = encodeCourseCode(c.code);
-            const active = pathname === `/courses/${courseSlug}` || pathname.startsWith(`/courses/${courseSlug}/`);
+          {isAdmin ? (
+            adminViews.map((v) => {
+              const Icon = v.icon;
+              const active = pathname === "/app" && searchView === v.id;
+              return (
+                <Link
+                  key={v.id}
+                  to="/app"
+                  search={{ view: v.id }}
+                  className={`relative w-10 h-10 rounded-xl grid place-items-center transition border ${
+                    active
+                      ? "bg-card border-border shadow-sm font-bold text-foreground"
+                      : "border-transparent hover:bg-muted text-muted-foreground hover:text-foreground"
+                  }`}
+                  title={v.label}
+                >
+                  <Icon className={`w-4 h-4 ${active ? "text-rose" : "text-muted-foreground"}`} />
+                </Link>
+              );
+            })
+          ) : (
+            sidebarCourses.map((c) => {
+              const courseSlug = encodeCourseCode(c.code);
+              const active = isFaculty
+                ? (pathname === `/courses/${courseSlug}/section` && searchSection === c.section)
+                : (pathname === `/courses/${courseSlug}` || pathname.startsWith(`/courses/${courseSlug}/`));
 
-            return (
-              <Link
-                key={c.code}
-                to="/courses/$courseCode"
-                params={{ courseCode: courseSlug }}
-                className={`relative w-10 h-10 rounded-xl grid place-items-center transition border ${
-                  active 
-                    ? "bg-card border-border shadow-sm font-bold text-foreground" 
-                    : "border-transparent hover:bg-muted text-muted-foreground hover:text-foreground"
-                }`}
-                title={`${c.code}: ${c.name}`}
-              >
-                <div className="flex flex-col items-center justify-center text-center leading-none select-none py-0.5">
-                  <span className={`text-[7px] uppercase tracking-wider font-extrabold ${active ? "text-slate-500 font-black" : "text-slate-400"}`}>
-                    {c.code.split(" ")[0]}
-                  </span>
-                  <span className="text-[9px] font-black tracking-tighter mt-0.5">
-                    {c.code.split(" ")[1]}
-                  </span>
-                </div>
-                <span className={`absolute bottom-0.5 w-1 h-1 rounded-full ${c.accent}`} />
-              </Link>
-            );
-          })}
+              return isFaculty ? (
+                <Link
+                  key={`${c.code}-${c.section}`}
+                  to="/courses/$courseCode/section"
+                  params={{ courseCode: courseSlug }}
+                  search={{ section: c.section }}
+                  className={`relative w-10 h-10 rounded-xl grid place-items-center transition border ${
+                    active 
+                      ? "bg-card border-border shadow-sm font-bold text-foreground" 
+                      : "border-transparent hover:bg-muted text-muted-foreground hover:text-foreground"
+                  }`}
+                  title={`${c.code} Section ${c.section}: ${c.name}`}
+                >
+                  <div className="flex flex-col items-center justify-center text-center leading-none select-none py-0.5">
+                    <span className={`text-[7px] uppercase tracking-wider font-extrabold ${active ? "text-slate-500 font-black" : "text-slate-400"}`}>
+                      {c.code.split(" ")[0]}
+                    </span>
+                    <span className="text-[9px] font-black tracking-tighter mt-0.5 leading-none">
+                      {c.code.split(" ")[1]}{c.section}
+                    </span>
+                  </div>
+                  <span className={`absolute bottom-0.5 w-1 h-1 rounded-full ${c.accent}`} />
+                </Link>
+              ) : (
+                <Link
+                  key={c.code}
+                  to="/courses/$courseCode"
+                  params={{ courseCode: courseSlug }}
+                  className={`relative w-10 h-10 rounded-xl grid place-items-center transition border ${
+                    active 
+                      ? "bg-card border-border shadow-sm font-bold text-foreground" 
+                      : "border-transparent hover:bg-muted text-muted-foreground hover:text-foreground"
+                  }`}
+                  title={`${c.code}: ${c.name}`}
+                >
+                  <div className="flex flex-col items-center justify-center text-center leading-none select-none py-0.5">
+                    <span className={`text-[7px] uppercase tracking-wider font-extrabold ${active ? "text-slate-500 font-black" : "text-slate-400"}`}>
+                      {c.code.split(" ")[0]}
+                    </span>
+                    <span className="text-[9px] font-black tracking-tighter mt-0.5">
+                      {c.code.split(" ")[1]}
+                    </span>
+                  </div>
+                  <span className={`absolute bottom-0.5 w-1 h-1 rounded-full ${c.accent}`} />
+                </Link>
+              );
+            })
+          )}
           
-          <Link
-            to="/courses"
-            className="w-10 h-10 rounded-xl grid place-items-center text-muted-foreground hover:text-foreground hover:bg-muted mt-2"
-            title="All Courses"
-          >
-            <BookOpen className="w-4 h-4" />
-          </Link>
+          {!isAdmin && (
+            <Link
+              to="/courses"
+              className="w-10 h-10 rounded-xl grid place-items-center text-muted-foreground hover:text-foreground hover:bg-muted mt-2"
+              title="All Courses"
+            >
+              <BookOpen className="w-4 h-4" />
+            </Link>
+          )}
         </div>
       )}
     </motion.aside>

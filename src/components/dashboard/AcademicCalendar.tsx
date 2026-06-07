@@ -1,13 +1,19 @@
 import { useMemo, useState } from "react";
 import { Plus, ChevronLeft, ChevronRight } from "lucide-react";
 import { calendarEvents, type CalEvent, type CalEventType } from "@/lib/dashboard-data";
+import { useUserStats } from "@/hooks/useUserStats";
 import { EventDialog } from "./EventDialog";
 import { DayEventsDialog } from "./DayEventsDialog";
 
-const dotColor: Record<CalEventType, string> = {
+const dotColor: Record<string, string> = {
   personal: "bg-sky-500",
   team: "bg-emerald-500",
   deadline: "bg-rose",
+  lecture: "bg-indigo-500",
+  "office-hours": "bg-emerald-500",
+  grading: "bg-amber-500",
+  "exam-quiz": "bg-rose-500",
+  meeting: "bg-purple-500",
 };
 
 function sameDay(a: Date, b: Date) {
@@ -21,13 +27,36 @@ function sameDay(a: Date, b: Date) {
 const monthFmt = new Intl.DateTimeFormat("en", { month: "long", year: "numeric" });
 
 export function AcademicCalendar() {
+  const { profile } = useUserStats();
   const [cursor, setCursor] = useState(() => {
     const t = new Date();
     return new Date(t.getFullYear(), t.getMonth(), 1);
   });
   const [dialogDate, setDialogDate] = useState<Date | null>(null);
   const [dayDate, setDayDate] = useState<Date | null>(null);
-  const [events] = useState<CalEvent[]>(calendarEvents);
+
+  // Generate dynamic mock events for faculty if role is faculty
+  const events = useMemo(() => {
+    if (profile.role === "faculty") {
+      const today = new Date();
+      const d = (days: number) => {
+        const x = new Date(today);
+        x.setDate(x.getDate() + days);
+        return x;
+      };
+      return [
+        { id: "fc1", title: "CSE 1115 [A] Lecture", date: d(0), type: "lecture" },
+        { id: "fc2", title: "Office Hours (Student Consultation)", date: d(0), type: "office-hours" },
+        { id: "fc3", title: "CSE 1111 [R] Lecture", date: d(1), type: "lecture" },
+        { id: "fc4", title: "CSE 1115 [A] Assignment 2 Grading", date: d(1), type: "grading" },
+        { id: "fc5", title: "Faculty Board Meeting", date: d(2), type: "meeting" },
+        { id: "fc6", title: "CSE 3522 [F] Lab Final Quiz", date: d(4), type: "exam-quiz" },
+        { id: "fc7", title: "Upload CSE 1115 Grades", date: d(6), type: "grading" },
+        { id: "fc8", title: "Prepare Midterm Exam Questions", date: d(-2), type: "personal" },
+      ] as CalEvent[];
+    }
+    return calendarEvents;
+  }, [profile.role]);
 
   const grid = useMemo(() => {
     const first = new Date(cursor);
@@ -61,30 +90,41 @@ export function AcademicCalendar() {
 
   return (
     <section>
-      <div className="flex items-end justify-between mb-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-4 gap-4">
         <div>
-          <h2 className="font-display text-3xl font-semibold tracking-tight">Academic Calendar</h2>
+          <h2 className="font-display text-3xl font-semibold tracking-tight text-slate-800">Academic Calendar</h2>
           <p className="text-sm text-muted-foreground mt-1">{monthFmt.format(cursor)}</p>
         </div>
-        <div className="flex items-center gap-1">
-          <button
-            onClick={() => move(-1)}
-            className="grid place-items-center w-9 h-9 rounded-full hover:bg-muted text-muted-foreground hover:text-foreground"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-          <button
-            onClick={() => setCursor(new Date(today.getFullYear(), today.getMonth(), 1))}
-            className="px-3 h-9 rounded-full text-sm font-medium hover:bg-muted text-muted-foreground hover:text-foreground"
-          >
-            Today
-          </button>
-          <button
-            onClick={() => move(1)}
-            className="grid place-items-center w-9 h-9 rounded-full hover:bg-muted text-muted-foreground hover:text-foreground"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
+        <div className="flex items-center gap-3 flex-wrap">
+          {profile.role === "faculty" && (
+            <button
+              onClick={() => setDialogDate(new Date())}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition shadow-sm cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Quick Schedule Event
+            </button>
+          )}
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => move(-1)}
+              className="grid place-items-center w-9 h-9 rounded-full hover:bg-muted text-muted-foreground hover:text-foreground"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => setCursor(new Date(today.getFullYear(), today.getMonth(), 1))}
+              className="px-3 h-9 rounded-full text-sm font-medium hover:bg-muted text-muted-foreground hover:text-foreground"
+            >
+              Today
+            </button>
+            <button
+              onClick={() => move(1)}
+              className="grid place-items-center w-9 h-9 rounded-full hover:bg-muted text-muted-foreground hover:text-foreground"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       </div>
 
@@ -93,7 +133,7 @@ export function AcademicCalendar() {
           {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
             <div
               key={d}
-              className="px-3 py-2 text-[10px] uppercase tracking-[0.18em] text-muted-foreground"
+              className="px-3 py-2 text-[10px] uppercase tracking-[0.18em] text-muted-foreground font-bold"
             >
               {d}
             </div>
@@ -128,7 +168,7 @@ export function AcademicCalendar() {
                   <span
                     className={`text-xs font-medium tabular-nums ${
                       isToday
-                        ? "w-6 h-6 grid place-items-center rounded-full bg-rose text-white font-semibold"
+                        ? "w-6 h-6 grid place-items-center rounded-full bg-rose text-white font-semibold animate-pulse"
                         : ""
                     }`}
                   >
@@ -141,14 +181,14 @@ export function AcademicCalendar() {
                     <div
                       key={e.id}
                       title={e.title}
-                      className="flex items-center gap-1.5 text-[11px] leading-tight px-1.5 py-1 rounded-md bg-muted/60 hover:bg-muted transition"
+                      className="flex items-center gap-1.5 text-[11px] leading-tight px-1.5 py-1 rounded-md bg-muted/65 hover:bg-muted transition"
                     >
-                      <span className={`shrink-0 w-1.5 h-1.5 rounded-full ${dotColor[e.type]}`} />
-                      <span className="truncate font-medium">{e.title}</span>
+                      <span className={`shrink-0 w-1.5 h-1.5 rounded-full ${dotColor[e.type] || "bg-slate-400"}`} />
+                      <span className="truncate font-semibold text-slate-700">{e.title}</span>
                     </div>
                   ))}
                   {hidden > 0 && (
-                    <div className="text-[10px] text-muted-foreground px-1.5">
+                    <div className="text-[10px] text-muted-foreground px-1.5 font-bold">
                       +{hidden} more
                     </div>
                   )}
@@ -160,16 +200,41 @@ export function AcademicCalendar() {
       </div>
 
       {/* Legend */}
-      <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
-        <span className="flex items-center gap-1.5">
-          <span className="w-2 h-2 rounded-full bg-sky-500" /> Personal
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="w-2 h-2 rounded-full bg-emerald-500" /> Team
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="w-2 h-2 rounded-full bg-rose" /> Deadline
-        </span>
+      <div className="mt-3 flex flex-wrap items-center gap-4 text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+        {profile.role === "faculty" ? (
+          <>
+            <span className="flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-indigo-500" /> Lecture
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-emerald-500" /> Office Hours
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-amber-500" /> Grading
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-rose-500" /> Exam/Quiz
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-purple-500" /> Meeting
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-sky-500" /> Personal Goals
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-sky-500" /> Personal
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-emerald-500" /> Team
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-rose" /> Deadline
+            </span>
+          </>
+        )}
       </div>
 
       <DayEventsDialog

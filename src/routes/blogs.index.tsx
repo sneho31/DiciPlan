@@ -71,28 +71,6 @@ function BlogsIndex() {
           </header>
 
           <section className="space-y-4">
-            <div className="flex items-baseline justify-between">
-              <h2 className="font-display text-xl font-semibold tracking-tight">
-                Your trimester courses
-              </h2>
-              <span className="text-xs text-muted-foreground">
-                {ROUTINE_DATA.length} enrolled
-              </span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-              {ROUTINE_DATA.map((c) => (
-                <CourseTile
-                  key={c.course_code}
-                  code={c.course_code}
-                  title={c.title}
-                  credit={c.credit}
-                  highlight
-                />
-              ))}
-            </div>
-          </section>
-
-          <section className="space-y-4">
             <div className="flex items-baseline justify-between gap-3 flex-wrap">
               <h2 className="font-display text-xl font-semibold tracking-tight">All courses</h2>
               <div className="relative">

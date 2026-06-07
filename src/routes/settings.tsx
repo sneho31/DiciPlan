@@ -54,6 +54,7 @@ function SettingsPage() {
   const [name, setName] = useState(profile.name);
   const [email, setEmail] = useState(profile.email);
   const [photo, setPhoto] = useState(profile.photo);
+  const [role, setRole] = useState(profile.role || "student");
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
 
@@ -71,7 +72,7 @@ function SettingsPage() {
     setSaveSuccess(false);
 
     setTimeout(() => {
-      updateProfile({ name, email, photo });
+      updateProfile({ name, email, photo, role });
       setIsSavingProfile(false);
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 3000);
@@ -262,7 +263,19 @@ function SettingsPage() {
                       />
                     </div>
 
-
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Account Role</label>
+                      <select
+                        value={role}
+                        onChange={(e) => setRole(e.target.value as "student" | "faculty" | "admin")}
+                        required
+                        className="w-full h-10 px-3.5 rounded-xl border border-border bg-background text-xs font-semibold focus:outline-none focus:border-rose focus:ring-1 focus:ring-rose transition cursor-pointer"
+                      >
+                        <option value="student">Student</option>
+                        <option value="faculty">Faculty Member</option>
+                        <option value="admin">Administrator</option>
+                      </select>
+                    </div>
 
                     <button
                       type="submit"

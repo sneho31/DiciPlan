@@ -16,6 +16,8 @@ import {
 import { courseKey, useCoursePref, type AccentId } from "@/lib/coursePrefs";
 import { encodeCourseCode } from "@/lib/blog";
 import { cn } from "@/lib/utils";
+import { useUserStats } from "@/hooks/useUserStats";
+
 
 const ACCENTS: { id: AccentId; label: string; swatch: string; text: string; bg: string }[] = [
   { id: "none", label: "Default", swatch: "bg-slate-200", text: "text-slate-600", bg: "bg-slate-100" },
@@ -31,12 +33,15 @@ function accentFor(id: AccentId | undefined) {
 }
 
 export function CourseListRow({ offering }: { offering: CourseOffering }) {
+  const { profile } = useUserStats();
+  const isFaculty = profile.role === "faculty";
   const pending = pendingTasksFor(offering.course_code);
   const key = courseKey(offering.course_code, offering.section);
   const [pref, setPref] = useCoursePref(key);
   const accent = accentFor(pref.accent);
   const muted = !!pref.muted;
   const pinned = !!pref.pinned;
+
 
   return (
     <motion.div
@@ -67,13 +72,24 @@ export function CourseListRow({ offering }: { offering: CourseOffering }) {
 
         {/* Title (Linkable) */}
         <div className="min-w-0 flex-1 relative">
-          <Link
-            to="/courses/$courseCode"
-            params={{ courseCode: encodeCourseCode(offering.course_code) }}
-            className="font-display text-base font-semibold text-slate-800 hover:text-[#7d9b76] focus:outline-none transition-colors truncate block"
-          >
-            {offering.title}
-          </Link>
+          {isFaculty ? (
+            <Link
+              to="/courses/$courseCode/section"
+              params={{ courseCode: encodeCourseCode(offering.course_code) }}
+              search={{ section: offering.section }}
+              className="font-display text-base font-semibold text-slate-800 hover:text-[#7d9b76] focus:outline-none transition-colors truncate block"
+            >
+              {offering.title}
+            </Link>
+          ) : (
+            <Link
+              to="/courses/$courseCode"
+              params={{ courseCode: encodeCourseCode(offering.course_code) }}
+              className="font-display text-base font-semibold text-slate-800 hover:text-[#7d9b76] focus:outline-none transition-colors truncate block"
+            >
+              {offering.title}
+            </Link>
+          )}
           <p className="text-[11px] text-slate-500 mt-0.5 md:hidden">
             Faculty: {offering.faculty_name}
           </p>
@@ -106,6 +122,7 @@ export function CourseListRow({ offering }: { offering: CourseOffering }) {
           <Link
             to="/courses/$courseCode/section"
             params={{ courseCode: encodeCourseCode(offering.course_code) }}
+            search={{ section: offering.section }}
             className="inline-flex items-center px-2 py-0.5 rounded-full border border-[#dce5d4] hover:bg-[#7d9b76] hover:text-white transition bg-[#faf8f3] font-semibold text-[#7d9b76] text-[10px]"
           >
             Section Hub
@@ -134,6 +151,7 @@ export function CourseListRow({ offering }: { offering: CourseOffering }) {
               <Link
                 to="/courses/$courseCode/section"
                 params={{ courseCode: encodeCourseCode(offering.course_code) }}
+                search={{ section: offering.section }}
                 className="flex items-center w-full"
               >
                 <MessageSquare className="w-4 h-4 mr-2" />

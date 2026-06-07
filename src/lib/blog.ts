@@ -1,4 +1,4 @@
-import { blogPosts, comments, makeCommentId, makePostId, type Author, type BlogPost, type Comment } from "@/data/mockBlog";
+import { blogPosts, comments, makeCommentId, makePostId, saveBlogsToStorage, saveCommentsToStorage, type Author, type BlogPost, type Comment } from "@/data/mockBlog";
 
 export function encodeCourseCode(code: string): string {
   return code.replace(/\s+/g, "-");
@@ -15,6 +15,9 @@ export function listPostsForCourse(courseCode: string): BlogPost[] {
   return blogPosts
     .filter((p) => p.courseCode === courseCode)
     .sort((a, b) => {
+      const aPinned = !!(a.isPinned || a.author.role === "admin");
+      const bPinned = !!(b.isPinned || b.author.role === "admin");
+      if (aPinned !== bPinned) return aPinned ? -1 : 1;
       if (a.isAdminCurated !== b.isAdminCurated) return a.isAdminCurated ? -1 : 1;
       return score(b) - score(a);
     });
@@ -102,8 +105,10 @@ export function addPost(input: {
     downvotes: 0,
     isAdminCurated: !!input.isAdminCurated,
     commentCount: 0,
+    isPinned: false,
   };
   blogPosts.unshift(post);
+  saveBlogsToStorage();
   return post;
 }
 
@@ -131,7 +136,11 @@ export function addComment(input: {
   };
   comments.push(c);
   const post = getPost(input.postId);
-  if (post) post.commentCount += 1;
+  if (post) {
+    post.commentCount += 1;
+    saveBlogsToStorage();
+  }
+  saveCommentsToStorage();
   if (onCommentAdded) onCommentAdded(input.postId);
   return c;
 }

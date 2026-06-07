@@ -8,11 +8,12 @@ import { RoutineStep } from "./RoutineStep";
 export interface ProfileData {
   name: string;
   department: string;
+  role: "student" | "faculty";
 }
 
 export function OnboardingFlow() {
   const [step, setStep] = useState<"profile" | "routine">("profile");
-  const [profile, setProfile] = useState<ProfileData>({ name: "", department: "" });
+  const [profile, setProfile] = useState<ProfileData>({ name: "", department: "", role: "student" });
 
   return (
     <div className="min-h-screen bg-paper text-ink flex flex-col">

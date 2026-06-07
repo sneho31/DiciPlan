@@ -22,6 +22,7 @@ import { Route as TeamsTeamIdRouteImport } from './routes/teams_.$teamId'
 import { Route as CoursesCourseCodeRouteImport } from './routes/courses_.$courseCode'
 import { Route as BlogsNewRouteImport } from './routes/blogs.new'
 import { Route as BlogsCourseCodeIndexRouteImport } from './routes/blogs.$courseCode.index'
+import { Route as CoursesCourseCodeSubmissionsRouteImport } from './routes/courses_.$courseCode_.submissions'
 import { Route as CoursesCourseCodeSectionRouteImport } from './routes/courses_.$courseCode_.section'
 import { Route as BlogsCourseCodePostIdRouteImport } from './routes/blogs.$courseCode.$postId'
 
@@ -90,6 +91,12 @@ const BlogsCourseCodeIndexRoute = BlogsCourseCodeIndexRouteImport.update({
   path: '/blogs/$courseCode/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CoursesCourseCodeSubmissionsRoute =
+  CoursesCourseCodeSubmissionsRouteImport.update({
+    id: '/courses_/$courseCode_/submissions',
+    path: '/courses/$courseCode/submissions',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const CoursesCourseCodeSectionRoute =
   CoursesCourseCodeSectionRouteImport.update({
     id: '/courses_/$courseCode_/section',
@@ -117,6 +124,7 @@ export interface FileRoutesByFullPath {
   '/blogs/': typeof BlogsIndexRoute
   '/blogs/$courseCode/$postId': typeof BlogsCourseCodePostIdRoute
   '/courses/$courseCode/section': typeof CoursesCourseCodeSectionRoute
+  '/courses/$courseCode/submissions': typeof CoursesCourseCodeSubmissionsRoute
   '/blogs/$courseCode/': typeof BlogsCourseCodeIndexRoute
 }
 export interface FileRoutesByTo {
@@ -134,6 +142,7 @@ export interface FileRoutesByTo {
   '/blogs': typeof BlogsIndexRoute
   '/blogs/$courseCode/$postId': typeof BlogsCourseCodePostIdRoute
   '/courses/$courseCode/section': typeof CoursesCourseCodeSectionRoute
+  '/courses/$courseCode/submissions': typeof CoursesCourseCodeSubmissionsRoute
   '/blogs/$courseCode': typeof BlogsCourseCodeIndexRoute
 }
 export interface FileRoutesById {
@@ -152,6 +161,7 @@ export interface FileRoutesById {
   '/blogs/': typeof BlogsIndexRoute
   '/blogs/$courseCode/$postId': typeof BlogsCourseCodePostIdRoute
   '/courses_/$courseCode_/section': typeof CoursesCourseCodeSectionRoute
+  '/courses_/$courseCode_/submissions': typeof CoursesCourseCodeSubmissionsRoute
   '/blogs/$courseCode/': typeof BlogsCourseCodeIndexRoute
 }
 export interface FileRouteTypes {
@@ -171,6 +181,7 @@ export interface FileRouteTypes {
     | '/blogs/'
     | '/blogs/$courseCode/$postId'
     | '/courses/$courseCode/section'
+    | '/courses/$courseCode/submissions'
     | '/blogs/$courseCode/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -188,6 +199,7 @@ export interface FileRouteTypes {
     | '/blogs'
     | '/blogs/$courseCode/$postId'
     | '/courses/$courseCode/section'
+    | '/courses/$courseCode/submissions'
     | '/blogs/$courseCode'
   id:
     | '__root__'
@@ -205,6 +217,7 @@ export interface FileRouteTypes {
     | '/blogs/'
     | '/blogs/$courseCode/$postId'
     | '/courses_/$courseCode_/section'
+    | '/courses_/$courseCode_/submissions'
     | '/blogs/$courseCode/'
   fileRoutesById: FileRoutesById
 }
@@ -223,6 +236,7 @@ export interface RootRouteChildren {
   BlogsIndexRoute: typeof BlogsIndexRoute
   BlogsCourseCodePostIdRoute: typeof BlogsCourseCodePostIdRoute
   CoursesCourseCodeSectionRoute: typeof CoursesCourseCodeSectionRoute
+  CoursesCourseCodeSubmissionsRoute: typeof CoursesCourseCodeSubmissionsRoute
   BlogsCourseCodeIndexRoute: typeof BlogsCourseCodeIndexRoute
 }
 
@@ -319,6 +333,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BlogsCourseCodeIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/courses_/$courseCode_/submissions': {
+      id: '/courses_/$courseCode_/submissions'
+      path: '/courses/$courseCode/submissions'
+      fullPath: '/courses/$courseCode/submissions'
+      preLoaderRoute: typeof CoursesCourseCodeSubmissionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/courses_/$courseCode_/section': {
       id: '/courses_/$courseCode_/section'
       path: '/courses/$courseCode/section'
@@ -351,6 +372,7 @@ const rootRouteChildren: RootRouteChildren = {
   BlogsIndexRoute: BlogsIndexRoute,
   BlogsCourseCodePostIdRoute: BlogsCourseCodePostIdRoute,
   CoursesCourseCodeSectionRoute: CoursesCourseCodeSectionRoute,
+  CoursesCourseCodeSubmissionsRoute: CoursesCourseCodeSubmissionsRoute,
   BlogsCourseCodeIndexRoute: BlogsCourseCodeIndexRoute,
 }
 export const routeTree = rootRouteImport

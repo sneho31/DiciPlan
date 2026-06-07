@@ -8,6 +8,7 @@ import {
   Share2,
   ShieldCheck,
   CheckCircle2,
+  Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -29,6 +30,9 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useUserStats } from "@/hooks/useUserStats";
+import { deleteComment, saveCommentsToStorage } from "@/data/mockBlog";
+import { ReportModal } from "./ReportModal";
 
 type SortKey = "best" | "top" | "new" | "controversial";
 
@@ -182,9 +186,20 @@ function CommentItem({
   depth: number;
   onChange: () => void;
 }) {
+  const { profile } = useUserStats();
   const [collapsed, setCollapsed] = useState(false);
   const [replying, setReplying] = useState(false);
   const [reply, setReply] = useState("");
+  const [isReportOpen, setIsReportOpen] = useState(false);
+
+  const handleReportSubmit = (reason: string, details: string) => {
+    node.reported = true;
+    node.reportReason = reason;
+    node.reportDetails = details;
+    saveCommentsToStorage();
+    toast.success("Comment reported. It has been sent to moderation.");
+    onChange();
+  };
 
   const submitReply = () => {
     if (!reply.trim() || !postId) return;
@@ -252,6 +267,30 @@ function CommentItem({
                 <Reply className="w-3.5 h-3.5" />
                 Reply
               </button>
+              {profile.role === "admin" && node.author.name !== "[removed]" && (
+                <button
+                  onClick={() => {
+                    if (confirm("Are you sure you want to delete this comment?")) {
+                      deleteComment(node.id);
+                      toast.success("Comment deleted successfully.");
+                      onChange();
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 px-2 h-7 rounded text-xs font-semibold text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Delete
+                </button>
+              )}
+              {profile.role !== "admin" && node.author.name !== "[removed]" && (
+                <button
+                  onClick={() => setIsReportOpen(true)}
+                  className="inline-flex items-center gap-1 px-2 h-7 rounded text-xs font-semibold text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                >
+                  <Flag className="w-3.5 h-3.5" />
+                  Report
+                </button>
+              )}
               {postId?.startsWith("dbt-") &&
                 ME.role === "faculty" &&
                 node.author.role !== "faculty" &&
@@ -316,6 +355,12 @@ function CommentItem({
           </div>
         </div>
       )}
+      <ReportModal
+        isOpen={isReportOpen}
+        onClose={() => setIsReportOpen(false)}
+        onSubmit={handleReportSubmit}
+        itemType="comment"
+      />
     </div>
   );
 }

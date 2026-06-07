@@ -8,6 +8,8 @@ export interface ProfileData {
   points: number;
   nextTierPoints: number;
   photo: string;
+  role: "student" | "faculty" | "admin";
+  sections?: string[];
 }
 
 export const PHOTO_PRESETS: Record<string, string> = {
@@ -48,6 +50,8 @@ const DEFAULT_PROFILE: ProfileData = {
   points: 2450,
   nextTierPoints: 3000,
   photo: "rose-amber",
+  role: "student",
+  sections: [],
 };
 
 const DEFAULT_PREFERENCES: UserPreferences = {
@@ -89,6 +93,12 @@ export function useUserStats() {
         const parsed = JSON.parse(stored);
         if (!parsed.photo) {
           parsed.photo = "rose-amber";
+        }
+        if (!parsed.role) {
+          parsed.role = "student";
+        }
+        if (!parsed.sections) {
+          parsed.sections = [];
         }
         return parsed;
       }

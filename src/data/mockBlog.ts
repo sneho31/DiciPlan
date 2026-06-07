@@ -20,6 +20,10 @@ export interface BlogPost {
   downvotes: number;
   isAdminCurated: boolean;
   commentCount: number;
+  isPinned?: boolean;
+  reported?: boolean;
+  reportReason?: string;
+  reportDetails?: string;
 }
 
 export interface Comment {
@@ -32,6 +36,9 @@ export interface Comment {
   upvotes: number;
   downvotes: number;
   isVerified?: boolean;
+  reported?: boolean;
+  reportReason?: string;
+  reportDetails?: string;
 }
 
 const daysAgo = (n: number) => {
@@ -309,4 +316,98 @@ export function makePostId() {
 }
 export function makeCommentId() {
   return `c${nextCommentId++}`;
+}
+
+// ---------------- LOCAL STORAGE SYNC & MODERATION ACTIONS ----------------
+const BLOG_STORAGE_KEY = "disciplan:blogs:db";
+const COMMENTS_STORAGE_KEY = "disciplan:comments:db";
+
+export function saveBlogsToStorage() {
+  if (typeof window !== "undefined") {
+    localStorage.setItem(BLOG_STORAGE_KEY, JSON.stringify(blogPosts));
+  }
+}
+
+export function saveCommentsToStorage() {
+  if (typeof window !== "undefined") {
+    localStorage.setItem(COMMENTS_STORAGE_KEY, JSON.stringify(comments));
+  }
+}
+
+export function deleteBlogPost(id: string): boolean {
+  const idx = blogPosts.findIndex(p => p.id === id);
+  if (idx !== -1) {
+    blogPosts.splice(idx, 1);
+    saveBlogsToStorage();
+    
+    // Clean up related comments
+    const remainingComments = comments.filter(c => c.postId !== id);
+    comments.length = 0;
+    remainingComments.forEach(c => comments.push(c));
+    saveCommentsToStorage();
+    return true;
+  }
+  return false;
+}
+
+export function deleteComment(id: string): boolean {
+  const comment = comments.find(c => c.id === id);
+  if (comment) {
+    comment.body = "This comment has been removed for violating community guidelines.";
+    comment.author = { name: "[removed]", initials: "-", role: "student" };
+    saveCommentsToStorage();
+    return true;
+  }
+  return false;
+}
+
+if (typeof window !== "undefined") {
+  try {
+    const savedBlogs = localStorage.getItem(BLOG_STORAGE_KEY);
+    if (savedBlogs) {
+      const parsed = JSON.parse(savedBlogs);
+      blogPosts.length = 0;
+      parsed.forEach((p: any) => blogPosts.push({ ...p, createdAt: new Date(p.createdAt) }));
+      nextPostId = Math.max(...blogPosts.map(p => parseInt(p.id.replace("p", "")) || 0)) + 1;
+    }
+    
+    // Ensure we have at least one reported blog post for demo purposes
+    if (!blogPosts.some(p => p.reported)) {
+      const target = blogPosts.find(p => p.id === "p1") || blogPosts[0];
+      if (target) {
+        target.reported = true;
+        target.reportReason = "harassment";
+        target.reportDetails = "Targeted bullying/harassment directed at students in the comment thread.";
+        saveBlogsToStorage();
+      }
+    }
+
+    const savedComments = localStorage.getItem(COMMENTS_STORAGE_KEY);
+    if (savedComments) {
+      const parsed = JSON.parse(savedComments);
+      comments.length = 0;
+      parsed.forEach((c: any) => comments.push({ ...c, createdAt: new Date(c.createdAt) }));
+      nextCommentId = Math.max(...comments.map(c => parseInt(c.id.replace("c", "")) || 0)) + 1;
+    }
+
+    // Ensure we have at least one reported comment for demo purposes
+    if (!comments.some(c => c.reported)) {
+      comments.push({
+        id: "c-reported-demo",
+        postId: "p1",
+        parentId: null,
+        author: { name: "Sadia Rahman", initials: "SR", role: "student" },
+        body: "This comment contains inappropriate language and spam advertisement link: buy-cheap-essays-online.com!",
+        createdAt: new Date(Date.now() - 1000 * 60 * 60 * 4), // 4 hours ago
+        upvotes: 0,
+        downvotes: 4,
+        reported: true,
+        reportReason: "spam",
+        reportDetails: "Promoting spam and commercial essay-writing websites."
+      });
+      saveCommentsToStorage();
+    }
+  } catch (e) {
+    console.error("Failed to load blogs from storage", e);
+  }
 }

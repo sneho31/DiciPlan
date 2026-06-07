@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, GraduationCap, School } from "lucide-react";
 import { z } from "zod";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,11 +12,13 @@ import {
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { getUniquePrograms } from "@/data/mockRoutine";
+import { cn } from "@/lib/utils";
 import type { ProfileData } from "./OnboardingFlow";
 
 const schema = z.object({
   name: z.string().trim().min(2, "Please enter your full name."),
   department: z.string().min(1, "Select your department."),
+  role: z.enum(["student", "faculty"]),
 });
 
 interface Props {
@@ -27,17 +29,18 @@ interface Props {
 export function ProfileStep({ initial, onSubmit }: Props) {
   const [name, setName] = useState(initial.name);
   const [department, setDepartment] = useState(initial.department);
-  const [errors, setErrors] = useState<{ name?: string; department?: string }>({});
+  const [role, setRole] = useState<"student" | "faculty">(initial.role || "student");
+  const [errors, setErrors] = useState<{ name?: string; department?: string; role?: string }>({});
 
   const programs = getUniquePrograms();
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const result = schema.safeParse({ name, department });
+    const result = schema.safeParse({ name, department, role });
     if (!result.success) {
       const fieldErrors: typeof errors = {};
       for (const issue of result.error.issues) {
-        fieldErrors[issue.path[0] as "name" | "department"] = issue.message;
+        fieldErrors[issue.path[0] as "name" | "department" | "role"] = issue.message;
       }
       setErrors(fieldErrors);
       return;
@@ -61,7 +64,52 @@ export function ProfileStep({ initial, onSubmit }: Props) {
         </p>
       </div>
 
-      <div className="space-y-5">
+      <div className="space-y-6">
+        <div className="space-y-2">
+          <Label className="text-xs uppercase tracking-wider text-muted-foreground">
+            I am a...
+          </Label>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <button
+              type="button"
+              onClick={() => setRole("student")}
+              className={cn(
+                "flex flex-col items-center justify-center p-5 rounded-2xl border-2 text-center transition-all duration-300 gap-3 cursor-pointer",
+                role === "student"
+                  ? "border-rose-600 bg-rose-50/10 text-rose-600 shadow-sm"
+                  : "border-black/5 hover:border-black/10 text-muted-foreground hover:bg-black/5 bg-white"
+              )}
+            >
+              <GraduationCap className={cn("w-7 h-7 text-rose", role === "student" && "scale-110")} />
+              <div>
+                <p className="font-display font-bold text-sm text-ink leading-tight">Student</p>
+                <p className="text-[10px] text-muted-foreground mt-1 max-w-[170px] leading-normal mx-auto">
+                  Track tasks, study materials, project milestones, and collaborate with teams.
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setRole("faculty")}
+              className={cn(
+                "flex flex-col items-center justify-center p-5 rounded-2xl border-2 text-center transition-all duration-300 gap-3 cursor-pointer",
+                role === "faculty"
+                  ? "border-rose-600 bg-rose-50/10 text-rose-600 shadow-sm"
+                  : "border-black/5 hover:border-black/10 text-muted-foreground hover:bg-black/5 bg-white"
+              )}
+            >
+              <School className={cn("w-7 h-7 text-rose", role === "faculty" && "scale-110")} />
+              <div>
+                <p className="font-display font-bold text-sm text-ink leading-tight">Faculty Member</p>
+                <p className="text-[10px] text-muted-foreground mt-1 max-w-[170px] leading-normal mx-auto">
+                  Manage teaching slots, track grading tides, publish announcements, and resolve student doubts.
+                </p>
+              </div>
+            </button>
+          </div>
+        </div>
+
         <div className="space-y-2">
           <Label htmlFor="name" className="text-xs uppercase tracking-wider text-muted-foreground">
             Full name

@@ -4,6 +4,8 @@ import { useState, useEffect } from "react";
 import { Link } from "@tanstack/react-router";
 import { tasks, calendarEvents, countdown } from "@/lib/dashboard-data";
 import { encodeCourseCode } from "@/lib/blog";
+import { useUserStats } from "@/hooks/useUserStats";
+import { toast } from "sonner";
 
 interface DailyTask {
   id: string;
@@ -24,7 +26,7 @@ const isSameDay = (date1: Date, date2: Date) => {
   );
 };
 
-const generateDailyTasks = (): DailyTask[] => {
+const generateDailyTasks = (studentEmail: string, studentSections: string[]): DailyTask[] => {
   const today = new Date();
   const list: DailyTask[] = [];
 
@@ -106,7 +108,41 @@ const generateDailyTasks = (): DailyTask[] => {
     }
   });
 
-  // 4. Default general task if list is short
+  // 4. Add active exam/assignment tasks from the portal
+  if (typeof window !== "undefined") {
+    const storedExams = localStorage.getItem("disciplan:exams:db");
+    if (storedExams) {
+      try {
+        const exams = JSON.parse(storedExams) as any[];
+        const enrolledKeys = new Set(studentSections.map(s => s.toLowerCase().replace(/[^a-z0-9]/g, "")));
+        
+        exams.forEach((exam) => {
+          const examKey = `${exam.courseCode}::${exam.section}`.toLowerCase().replace(/[^a-z0-9]/g, "");
+          const isEnrolled = enrolledKeys.size === 0 || enrolledKeys.has(examKey);
+          
+          if (isEnrolled) {
+            const hasSubmitted = exam.submissions?.some(
+              (sub: any) => sub.studentEmail.toLowerCase().trim() === studentEmail.toLowerCase().trim()
+            );
+            
+            list.push({
+              id: `exam-task-${exam.id}`,
+              title: `Submit ${exam.title}`,
+              completed: !!hasSubmitted,
+              type: "deadline",
+              tag: exam.courseCode,
+              time: exam.deadline ? `Due: ${exam.deadline.replace("T", " ")}` : "No deadline",
+              difficulty: "Medium",
+            });
+          }
+        });
+      } catch (e) {
+        console.error("Error parsing exams for daily tasks", e);
+      }
+    }
+  }
+
+  // 5. Default general task if list is short
   if (list.length < 3) {
     list.push({
       id: "daily-default-db",
@@ -207,19 +243,28 @@ const courseThemes: Record<string, {
 };
 
 export function DailyTasksModule() {
+  const { profile } = useUserStats();
+  const studentEmail = profile?.email || "arif.khan@example.com";
+  const studentSections = profile?.sections || [
+    "CSE 1115::A",
+    "CSE 1111::R",
+    "CSE 1112::B",
+    "CSE 3522::F"
+  ];
+
   const [dailyTasks, setDailyTasks] = useState<DailyTask[]>([]);
   const [energyLevel, setEnergyLevel] = useState<"Low" | "Medium" | "High">("Medium");
   const [isMounted, setIsMounted] = useState(false);
 
   useEffect(() => {
-    const generated = generateDailyTasks();
+    const generated = generateDailyTasks(studentEmail, studentSections);
     try {
       const saved = localStorage.getItem("disciplan-daily-tasks");
       if (saved) {
         const parsed = JSON.parse(saved) as Record<string, boolean>;
         const mapped = generated.map((t) => ({
           ...t,
-          completed: !!parsed[t.id],
+          completed: t.id.startsWith("exam-task-") ? t.completed : !!parsed[t.id],
         }));
         setDailyTasks(mapped);
       } else {
@@ -229,9 +274,13 @@ export function DailyTasksModule() {
       setDailyTasks(generated);
     }
     setIsMounted(true);
-  }, []);
+  }, [studentEmail, studentSections]);
 
   const toggleTask = (id: string) => {
+    if (id.startsWith("exam-task-")) {
+      toast.error("Please submit your file via the Course Exams & Assignments portal to complete this task!");
+      return;
+    }
     setDailyTasks((prev) => {
       const next = prev.map((t) => (t.id === id ? { ...t, completed: !t.completed } : t));
       const savedState = next.reduce((acc, t) => {

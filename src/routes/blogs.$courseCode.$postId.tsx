@@ -1,5 +1,5 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { ArrowLeft, PenSquare } from "lucide-react";
+import { ArrowLeft, PenSquare, Crown, Pin } from "lucide-react";
 import { TopHeader } from "@/components/dashboard/TopHeader";
 import { MobileTabBar } from "@/components/dashboard/MobileTabBar";
 import { AuthorBlock } from "@/components/blogs/AuthorBlock";
@@ -80,8 +80,20 @@ function PostPage() {
               <PostActionsMenu post={post} href={href} />
             </div>
 
-            <h1 className="font-display text-3xl md:text-4xl font-semibold tracking-tight leading-tight">
+            <h1 className="font-display text-3xl md:text-4xl font-semibold tracking-tight leading-tight flex items-center gap-2 flex-wrap">
               {post.title}
+              {(post.isPinned || (post.author.role === "admin" && post.isPinned !== false)) && (
+                <span className="inline-flex items-center gap-1 text-xs font-bold text-rose-600 bg-rose-50 dark:bg-rose-950/30 px-2 py-1 rounded border border-rose-200/50">
+                  <Pin className="w-3.5 h-3.5 text-rose-500 fill-rose-500" />
+                  Pinned
+                </span>
+              )}
+              {post.isAdminCurated && (
+                <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-600 bg-amber-50 dark:bg-amber-950/30 px-2 py-1 rounded border border-amber-200/50">
+                  <Crown className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
+                  Staff Pick
+                </span>
+              )}
             </h1>
 
             <div className="flex flex-wrap gap-1.5">

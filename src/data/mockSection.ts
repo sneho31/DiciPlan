@@ -34,6 +34,9 @@ export interface DoubtAnswer {
   author: SectionUser;
   isVerified: boolean;
   createdAt: Date;
+  reported?: boolean;
+  reportReason?: string;
+  reportDetails?: string;
 }
 
 export interface SectionDoubt {
@@ -46,6 +49,9 @@ export interface SectionDoubt {
   createdAt: Date;
   answers: DoubtAnswer[];
   images?: string[];
+  reported?: boolean;
+  reportReason?: string;
+  reportDetails?: string;
 }
 
 export interface ChatMessage {
@@ -58,7 +64,7 @@ export interface ChatMessage {
 }
 
 // In-memory mock database
-const announcementsDb: SectionAnnouncement[] = [
+export const announcementsDb: SectionAnnouncement[] = [
   {
     id: "ann-1",
     courseCode: "CSE 1115",
@@ -85,7 +91,7 @@ const announcementsDb: SectionAnnouncement[] = [
   }
 ];
 
-const doubtsDb: SectionDoubt[] = [
+export const doubtsDb: SectionDoubt[] = [
   {
     id: "dbt-1",
     courseCode: "CSE 1115",
@@ -272,6 +278,7 @@ export function addDoubt(
     images: images || [],
   };
   doubtsDb.unshift(newDoubt);
+  saveDoubtsToStorage();
   return newDoubt;
 }
 
@@ -293,6 +300,7 @@ export function addAnswer(
     createdAt: new Date(),
   };
   doubt.answers.push(newAns);
+  saveDoubtsToStorage();
   return newAns;
 }
 
@@ -304,6 +312,7 @@ export function verifyAnswer(doubtId: string, answerId: string): boolean {
   if (!answer) return false;
 
   answer.isVerified = true;
+  saveDoubtsToStorage();
   return true;
 }
 
@@ -329,4 +338,148 @@ export function sendChatMessage(
   };
   chatDb.push(newMsg);
   return newMsg;
+}
+
+export interface ProjectGrade {
+  componentName: string;
+  marksObtained: number;
+  maxMarks: number;
+  feedback?: string;
+}
+
+export interface StudentGrades {
+  id: string;
+  name: string;
+  email: string;
+  ctMarks: number[];
+  midMarks: number;
+  overallStatus: "Excellent" | "Steady" | "Needs Attention" | "Critical Risk";
+  attendance: number;
+  projectGrades: ProjectGrade[];
+}
+
+const MOCK_GRADES_DB: Record<string, StudentGrades[]> = {
+  "CSE 1115::A": [
+    { id: "011231001", name: "Arif Khan", email: "arif.khan@example.com", ctMarks: [15, 18, 14], midMarks: 24, overallStatus: "Steady", attendance: 85, projectGrades: [] },
+    { id: "011231002", name: "Sadia Rahman", email: "sadia@example.com", ctMarks: [18, 19, 17], midMarks: 28, overallStatus: "Excellent", attendance: 95, projectGrades: [] },
+    { id: "011231003", name: "Mira Hossain", email: "mira@example.com", ctMarks: [10, 12, 11], midMarks: 16, overallStatus: "Needs Attention", attendance: 70, projectGrades: [] },
+    { id: "011231004", name: "Kazi Mashru", email: "kazi@example.com", ctMarks: [8, 9, 7], midMarks: 11, overallStatus: "Critical Risk", attendance: 55, projectGrades: [] },
+    { id: "011231005", name: "Sajid Rahman", email: "sajid@example.com", ctMarks: [14, 15, 16], midMarks: 22, overallStatus: "Steady", attendance: 88, projectGrades: [] },
+    { id: "011231010", name: "Aria Khan", email: "aria.khan@university.edu", ctMarks: [16, 17, 18], midMarks: 25, overallStatus: "Excellent", attendance: 91, projectGrades: [] },
+  ],
+  "CSE 1115::B": [
+    { id: "011231006", name: "Tamim Iqbal", email: "tamim.iqbal@example.com", ctMarks: [16, 17, 15], midMarks: 25, overallStatus: "Excellent", attendance: 92, projectGrades: [] },
+    { id: "011231007", name: "Mushfiqur Rahim", email: "mushfiq.rahim@example.com", ctMarks: [14, 13, 15], midMarks: 21, overallStatus: "Steady", attendance: 86, projectGrades: [] },
+    { id: "011231008", name: "Shakib Al Hasan", email: "shakib.hasan@example.com", ctMarks: [19, 18, 20], midMarks: 29, overallStatus: "Excellent", attendance: 98, projectGrades: [] },
+    { id: "011231009", name: "Mustafizur Rahman", email: "mustafiz.rahman@example.com", ctMarks: [9, 10, 8], midMarks: 14, overallStatus: "Needs Attention", attendance: 72, projectGrades: [] },
+  ]
+};
+
+export function getStudentsForSection(courseCode: string, section: string): StudentGrades[] {
+  const key = `${courseCode}::${section}`;
+  const storageKey = `disciplan:grades:${key}`;
+  if (typeof window !== "undefined") {
+    try {
+      const stored = window.localStorage.getItem(storageKey);
+      if (stored) {
+        return JSON.parse(stored) as StudentGrades[];
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  let list = MOCK_GRADES_DB[key];
+  if (!list) {
+    list = [
+      { id: "011231050", name: "Adnan Sami", email: "adnan.sami@example.com", ctMarks: [14, 16, 15], midMarks: 23, overallStatus: "Steady", attendance: 88, projectGrades: [] },
+      { id: "011231051", name: "Nusrat Imrose", email: "nusrat.imrose@example.com", ctMarks: [18, 17, 19], midMarks: 27, overallStatus: "Excellent", attendance: 94, projectGrades: [] },
+      { id: "011231052", name: "Tahsan Khan", email: "tahsan@example.com", ctMarks: [11, 13, 10], midMarks: 18, overallStatus: "Needs Attention", attendance: 75, projectGrades: [] },
+      { id: "011231053", name: "Minar Rahman", email: "minar.rahman@example.com", ctMarks: [7, 8, 9], midMarks: 12, overallStatus: "Critical Risk", attendance: 60, projectGrades: [] },
+    ];
+  }
+
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(storageKey, JSON.stringify(list));
+    } catch {}
+  }
+  return list;
+}
+
+export function saveStudentsGrades(courseCode: string, section: string, list: StudentGrades[]) {
+  const key = `${courseCode}::${section}`;
+  const storageKey = `disciplan:grades:${key}`;
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(storageKey, JSON.stringify(list));
+    } catch {}
+  }
+}
+
+export function deleteDoubt(id: string): boolean {
+  const idx = doubtsDb.findIndex(d => d.id === id);
+  if (idx !== -1) {
+    doubtsDb.splice(idx, 1);
+    saveDoubtsToStorage();
+    return true;
+  }
+  return false;
+}
+
+export function deleteDoubtAnswer(doubtId: string, answerId: string): boolean {
+  const doubt = doubtsDb.find(d => d.id === doubtId);
+  if (doubt) {
+    const idx = doubt.answers.findIndex(a => a.id === answerId);
+    if (idx !== -1) {
+      doubt.answers.splice(idx, 1);
+      saveDoubtsToStorage();
+      return true;
+    }
+  }
+  return false;
+}
+
+const DOUBTS_STORAGE_KEY = "disciplan:doubts:db";
+
+export function saveDoubtsToStorage() {
+  if (typeof window !== "undefined") {
+    localStorage.setItem(DOUBTS_STORAGE_KEY, JSON.stringify(doubtsDb));
+  }
+}
+
+if (typeof window !== "undefined") {
+  try {
+    const savedDoubts = localStorage.getItem(DOUBTS_STORAGE_KEY);
+    if (savedDoubts) {
+      const parsed = JSON.parse(savedDoubts);
+      doubtsDb.length = 0;
+      parsed.forEach((d: any) => doubtsDb.push({
+        ...d,
+        createdAt: new Date(d.createdAt),
+        answers: d.answers ? d.answers.map((a: any) => ({ ...a, createdAt: new Date(a.createdAt) })) : []
+      }));
+    }
+
+    // Ensure we have at least one reported doubt for demo purposes
+    if (!doubtsDb.some(d => d.reported)) {
+      doubtsDb.push({
+        id: "dbt-reported-demo",
+        courseCode: "CSE 1115",
+        section: "A",
+        question: "Leaked Midterm Questions PDF??",
+        description: "Hey guys, my friend sent me this PDF containing what they claim are the actual midterm questions for tomorrow's exam. Can anyone verify if this is real or if we'll get expelled for opening it?",
+        author: { name: "Mira Hossain", role: "student", initials: "MH" },
+        createdAt: new Date(Date.now() - 1000 * 60 * 60 * 2), // 2 hours ago
+        answers: [],
+        images: [],
+        reported: true,
+        reportReason: "academic_dishonesty",
+        reportDetails: "Attempting to share/leak official midterm exam solutions or materials."
+      });
+      saveDoubtsToStorage();
+    }
+  } catch (e) {
+    console.error("Failed to load doubts from storage", e);
+  }
 }

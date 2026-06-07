@@ -8,6 +8,7 @@ import { CourseListRow } from "@/components/courses/CourseListRow";
 import { ROUTINE_DATA } from "@/data/mockRoutine";
 import { courseKey, useAllCoursePrefs } from "@/lib/coursePrefs";
 import { cn } from "@/lib/utils";
+import { useUserStats } from "@/hooks/useUserStats";
 
 export const Route = createFileRoute("/courses")({
   head: () => ({
@@ -29,12 +30,22 @@ export const Route = createFileRoute("/courses")({
 });
 
 function CoursesPage() {
+  const { profile } = useUserStats();
   const prefs = useAllCoursePrefs();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedDay, setSelectedDay] = useState<"All" | "Sun" | "Mon" | "Tue" | "Wed" | "Thu">("All");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
 
-  const sorted = [...ROUTINE_DATA].sort((a, b) => {
+  const currentOfferings = profile.role === "faculty"
+    ? (profile.sections && profile.sections.length > 0 ? profile.sections : ["CSE 1115::A", "CSE 1115::B", "CSE 1111::R", "CSE 3522::F"])
+      .map(s => {
+        const [code, sec] = s.split("::");
+        return ROUTINE_DATA.find(r => r.course_code === code && r.section === sec);
+      })
+      .filter((o): o is typeof ROUTINE_DATA[0] => !!o)
+    : ROUTINE_DATA;
+
+  const sorted = [...currentOfferings].sort((a, b) => {
     const ap = prefs[courseKey(a.course_code, a.section)]?.pinned ? 1 : 0;
     const bp = prefs[courseKey(b.course_code, b.section)]?.pinned ? 1 : 0;
     return bp - ap;
@@ -60,14 +71,16 @@ function CoursesPage() {
           <div className="max-w-6xl mx-auto px-5 md:px-8 py-8 space-y-6">
             <header>
               <p className="text-[11px] uppercase tracking-[0.22em] text-muted-foreground">
-                Spring 2026 · {ROUTINE_DATA.length} enrolled
+                Spring 2026 · {profile.role === "faculty" ? `${currentOfferings.length} classes teaching` : `${currentOfferings.length} enrolled`}
               </p>
-              <h1 className="font-display text-4xl md:text-5xl font-semibold tracking-tight mt-2">
-                Trimester courses
+              <h1 className="font-display text-4xl md:text-5xl font-semibold tracking-tight mt-2 text-slate-800">
+                {profile.role === "faculty" ? "Teaching sections" : "Trimester courses"}
               </h1>
               <p className="text-muted-foreground mt-2 max-w-xl">
-                Every course you're registered for, with the next class and what's still on your
-                plate.
+                {profile.role === "faculty"
+                  ? "All course sections you are currently teaching, with quick access to each section hub, tasks, schedules, and grading."
+                  : "Every course you're registered for, with the next class and what's still on your plate."
+                }
               </p>
             </header>
 

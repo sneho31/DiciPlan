@@ -16,6 +16,8 @@ import {
 import { courseKey, useCoursePref, type AccentId } from "@/lib/coursePrefs";
 import { encodeCourseCode } from "@/lib/blog";
 import { cn } from "@/lib/utils";
+import { useUserStats } from "@/hooks/useUserStats";
+
 
 
 const ACCENTS: { id: AccentId; label: string; bar: string; text: string; swatch: string }[] = [
@@ -32,8 +34,11 @@ function accentFor(id: AccentId | undefined) {
 }
 
 export function CourseCard({ offering }: { offering: CourseOffering }) {
+  const { profile } = useUserStats();
+  const isFaculty = profile.role === "faculty";
   const pending = pendingTasksFor(offering.course_code);
   const next = nextClassLabel(offering.days, offering.times);
+
 
   const key = courseKey(offering.course_code, offering.section);
   const [pref, setPref] = useCoursePref(key);
@@ -53,12 +58,22 @@ export function CourseCard({ offering }: { offering: CourseOffering }) {
         <div className={cn("absolute inset-y-0 left-0 w-[3px] rounded-l-[1.25rem] z-10", accent.bar)} aria-hidden />
       )}
 
-      <Link
-        to="/courses/$courseCode"
-        params={{ courseCode: encodeCourseCode(offering.course_code) }}
-        aria-label={`Open ${offering.course_code} ${offering.title}`}
-        className="absolute inset-0 z-10 rounded-[1.25rem] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7d9b76]"
-      />
+      {isFaculty ? (
+        <Link
+          to="/courses/$courseCode/section"
+          params={{ courseCode: encodeCourseCode(offering.course_code) }}
+          search={{ section: offering.section }}
+          aria-label={`Open ${offering.course_code} Section ${offering.section} Hub`}
+          className="absolute inset-0 z-10 rounded-[1.25rem] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7d9b76]"
+        />
+      ) : (
+        <Link
+          to="/courses/$courseCode"
+          params={{ courseCode: encodeCourseCode(offering.course_code) }}
+          aria-label={`Open ${offering.course_code} ${offering.title}`}
+          className="absolute inset-0 z-10 rounded-[1.25rem] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7d9b76]"
+        />
+      )}
 
       <div className={cn("relative z-20 flex-1 flex flex-col justify-between pointer-events-none", muted && "opacity-70")}>
         <div>
@@ -90,6 +105,7 @@ export function CourseCard({ offering }: { offering: CourseOffering }) {
                   <Link
                     to="/courses/$courseCode/section"
                     params={{ courseCode: encodeCourseCode(offering.course_code) }}
+                    search={{ section: offering.section }}
                     className="flex items-center w-full"
                   >
                     <MessageSquare className="w-4 h-4 mr-2" />
@@ -173,6 +189,7 @@ export function CourseCard({ offering }: { offering: CourseOffering }) {
             <Link
               to="/courses/$courseCode/section"
               params={{ courseCode: encodeCourseCode(offering.course_code) }}
+              search={{ section: offering.section }}
               className="inline-flex items-center px-2 py-0.5 rounded-full border border-[#dce5d4] hover:bg-[#7d9b76] hover:text-white transition bg-[#faf8f3] font-semibold text-[#7d9b76]"
             >
               Go to Section

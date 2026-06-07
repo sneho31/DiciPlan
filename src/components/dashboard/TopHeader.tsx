@@ -4,8 +4,9 @@ import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useNotifications } from "@/hooks/useNotifications";
 import { useUserStats, getPhotoClass, PHOTO_PRESETS } from "@/hooks/useUserStats";
-import { useState } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { cn } from "@/lib/utils";
+import { setMe } from "@/lib/blog";
 
 const nav: { label: string; to: string }[] = [
   { label: "Dashboard", to: "/app" },
@@ -16,6 +17,9 @@ const nav: { label: string; to: string }[] = [
 
 export function TopHeader({ onMenu }: { onMenu?: () => void }) {
   const pathname = useRouterState({ select: (s) => s.location?.pathname }) || "";
+  const location = useRouterState({ select: (s) => s.location });
+  const searchView = (location?.search as any)?.view || "overview";
+
   const {
     notifications,
     unreadCount,
@@ -31,6 +35,48 @@ export function TopHeader({ onMenu }: { onMenu?: () => void }) {
     logout,
     getInitials,
   } = useUserStats();
+
+  useEffect(() => {
+    if (profile) {
+      if (profile.role === "admin") {
+        setMe({
+          name: "DiciPlan",
+          initials: "DP",
+          role: "admin",
+        });
+      } else {
+        setMe({
+          name: profile.name || "Arif Khan",
+          initials: profile.name
+            ? profile.name
+                .split(" ")
+                .map((n) => n[0])
+                .join("")
+                .toUpperCase()
+            : "AK",
+          role: profile.role || "student",
+        });
+      }
+    }
+  }, [profile]);
+
+  const filteredNav = useMemo(() => {
+    if (profile.role === "admin") {
+      return [
+        { label: "Overview", to: "/app", search: { view: "overview" } },
+        { label: "Courses", to: "/app", search: { view: "courses" } },
+        { label: "Sections", to: "/app", search: { view: "sections" } },
+        { label: "Users", to: "/app", search: { view: "faculty" } },
+        { label: "Blogs", to: "/blogs" },
+        { label: "Moderation", to: "/app", search: { view: "moderation" } },
+        { label: "Announcement", to: "/app", search: { view: "system" } },
+      ];
+    }
+    if (profile.role === "faculty") {
+      return nav.filter((n) => n.to !== "/teams");
+    }
+    return nav;
+  }, [profile.role]);
 
   const [leaderboardTab, setLeaderboardTab] = useState<"today" | "alltime">("today");
 
@@ -99,16 +145,22 @@ export function TopHeader({ onMenu }: { onMenu?: () => void }) {
       </div>
 
       <nav className="hidden md:flex items-center gap-1 absolute left-1/2 -translate-x-1/2">
-        {nav.map((n) => {
-          const active =
-            (n.to === "/app" && n.label === "Dashboard" && pathname === "/app") ||
-            (n.to === "/courses" && pathname.startsWith("/courses")) ||
-            (n.to === "/teams" && pathname.startsWith("/teams")) ||
-            (n.to === "/blogs" && pathname.startsWith("/blogs"));
+        {filteredNav.map((n) => {
+          const active = n.to === "/blogs"
+            ? pathname.startsWith("/blogs")
+            : (profile.role === "admin"
+                ? (pathname === "/app" && searchView === (n as any).search?.view)
+                : (
+                    (n.to === "/app" && n.label === "Dashboard" && pathname === "/app") ||
+                    (n.to === "/courses" && pathname.startsWith("/courses")) ||
+                    (n.to === "/teams" && pathname.startsWith("/teams"))
+                  )
+              );
           return (
             <Link
               key={n.label}
               to={n.to}
+              search={(n as any).search}
               className={`px-4 py-2 text-sm font-medium rounded-full transition-colors ${
                 active
                   ? "bg-foreground text-background"
